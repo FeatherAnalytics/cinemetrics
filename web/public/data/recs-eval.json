@@ -1,72 +1,72 @@
 {
-  "pool_size": 68784,
-  "rated_count": 689,
+  "pool_size": 69082,
+  "rated_count": 690,
   "cosine_liked": {
     "n": 308,
-    "median_rank": 22202,
+    "median_rank": 22283,
     "hit_10": 0.0,
     "hit_100": 0.0,
     "mrr": 0.0002
   },
   "cosine_disliked": {
     "n": 67,
-    "median_rank": 25032,
+    "median_rank": 25035,
     "hit_10": 0.0,
     "hit_100": 0.0,
     "mrr": 0.0002
   },
   "lambda_0.5_liked": {
     "n": 308,
-    "median_rank": 12246,
+    "median_rank": 12276,
     "hit_10": 0.003,
     "hit_100": 0.032,
     "mrr": 0.0017
   },
   "lambda_0.5_disliked": {
     "n": 67,
-    "median_rank": 28672,
+    "median_rank": 28815,
     "hit_10": 0.0,
     "hit_100": 0.0,
     "mrr": 0.0001
   },
   "lambda_1_liked": {
     "n": 308,
-    "median_rank": 7292,
+    "median_rank": 7281,
     "hit_10": 0.003,
     "hit_100": 0.039,
-    "mrr": 0.0017
+    "mrr": 0.0018
   },
   "lambda_1_disliked": {
     "n": 67,
-    "median_rank": 28627,
+    "median_rank": 28729,
     "hit_10": 0.0,
     "hit_100": 0.0,
     "mrr": 0.0001
   },
   "balanced_liked": {
     "n": 308,
-    "median_rank": 5475,
+    "median_rank": 5484,
     "hit_10": 0.003,
     "hit_100": 0.023,
     "mrr": 0.0016
   },
   "balanced_disliked": {
     "n": 67,
-    "median_rank": 29493,
+    "median_rank": 29625,
     "hit_10": 0.0,
     "hit_100": 0.0,
     "mrr": 0.0001
   },
   "safe_liked": {
     "n": 308,
-    "median_rank": 5199,
+    "median_rank": 5207,
     "hit_10": 0.003,
     "hit_100": 0.023,
     "mrr": 0.0014
   },
   "safe_disliked": {
     "n": 67,
-    "median_rank": 30060,
+    "median_rank": 30161,
     "hit_10": 0.0,
     "hit_100": 0.0,
     "mrr": 0.0001
@@ -87,36 +87,36 @@
   },
   "imdb_liked": {
     "n": 308,
-    "median_rank": 6928,
+    "median_rank": 6957,
     "hit_10": 0.0,
     "hit_100": 0.0,
     "mrr": 0.0004
   },
   "imdb_disliked": {
     "n": 67,
-    "median_rank": 31341,
+    "median_rank": 31471,
     "hit_10": 0.0,
     "hit_100": 0.0,
     "mrr": 0.0001
   },
-  "popular_pool_size": 3759,
+  "popular_pool_size": 3762,
   "popular_cosine_liked": {
     "n": 308,
-    "median_rank": 1700,
+    "median_rank": 1707,
     "hit_10": 0.006,
-    "hit_100": 0.049,
+    "hit_100": 0.042,
     "mrr": 0.0026
   },
   "popular_lambda_0.5_liked": {
     "n": 308,
-    "median_rank": 1241,
+    "median_rank": 1244,
     "hit_10": 0.01,
     "hit_100": 0.071,
-    "mrr": 0.0059
+    "mrr": 0.0058
   },
   "popular_lambda_1_liked": {
     "n": 308,
-    "median_rank": 1033,
+    "median_rank": 1034,
     "hit_10": 0.006,
     "hit_100": 0.078,
     "mrr": 0.005
@@ -149,5 +149,5 @@
     "hit_100": 0.097,
     "mrr": 0.0061
   },
-  "date": "2026-12-02"
+  "date": "2026-12-03"
 }
