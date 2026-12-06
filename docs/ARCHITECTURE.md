@@ -138,7 +138,7 @@ selects from it, [`export_web.py`](../scripts/export_web.py) does not export it,
 [`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) and the model is typed and tested,
 but the branch stops there — it is staged and ready rather than in use.
 
-Current scale: <!--stat:watches-->817<!--/stat--> watches, <!--stat:films-->690<!--/stat--> films, <!--stat:candidates-->69,672<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
+Current scale: <!--stat:watches-->818<!--/stat--> watches, <!--stat:films-->690<!--/stat--> films, <!--stat:candidates-->69,969<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
 
 Those figures are generated — see [Keeping the figures honest](#keeping-the-figures-honest). The
 dashboard header and the share card derive their own counts separately at build time, from
@@ -456,13 +456,13 @@ anything in the README.
   external links, and its not-null test is a warning rather than an error. Both are declared in
   [`_marts.yml`](../transform/models/marts/_marts.yml).
 - **Ratings** are 0–100 (`my_rating`); `star_rating` is 0–5. The factor is exactly 20,
-  measured across the <!--stat:seed_rows_both-->688<!--/stat--> rows that arrived carrying both.
+  measured across the <!--stat:seed_rows_both-->689<!--/stat--> rows that arrived carrying both.
   Derived in [`stg_film_log.sql`](../transform/models/staging/stg_film_log.sql).
 - **"Rewatches" and "returns" are different numbers.**
-  <!--stat:flagged_rewatches-->215<!--/stat--> rows are flagged as rewatches, but
+  <!--stat:flagged_rewatches-->216<!--/stat--> rows are flagged as rewatches, but
   <!--stat:flagged_once-->88<!--/stat--> of those are films whose first viewing predates the
   dataset. Counting actual return visits in the data gives
-  <!--stat:returns-->127<!--/stat--> returns across
+  <!--stat:returns-->128<!--/stat--> returns across
   <!--stat:films_with_returns-->88<!--/stat--> films. Always state which one a figure means.
 - **Sheet-era stars are derived**, not recorded. The 129 pre-Letterboxd rows carry `my_rating` but no `star_rating`; `stg_film_log.sql` fills them via `coalesce(star_rating, my_rating / 20)`, which lands exactly on Letterboxd's half-star vocabulary.
 - **Ratings live in `ratings.csv`, not `diary.csv`.** The per-entry `Rating` in the Letterboxd diary export is frequently blank even when the film is rated. Never sync ratings from the diary; it would destroy real data.
