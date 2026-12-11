@@ -817,3 +817,6 @@ watched_date,tmdb_id,imdb_id,title,release_year,my_rating,star_rating,is_rewatch
 2026-12-01,351339,tt4190530,Anthropoid,2016,70.0,3.5,false,false
 2026-12-02,1245993,tt1493274,Caught Stealing,2025,70.0,3.5,false,false
 2026-12-05,157547,tt2388715,Oculus,2013,90.0,4.5,true,true
+2026-12-10,1481608,tt36871027,Mother of Flies,2025,70.0,3.5,false,false
+2026-12-10,38142,tt0983213,5 Centimeters per Second,2007,80.0,4.0,false,false
+2026-12-10,1101383,tt27165187,The End of Oak Street,2026,50.0,2.5,false,false
