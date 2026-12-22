@@ -82,15 +82,7 @@ export function CategoryBars({
    * simply has no hover.
    */
   onHover?: (index: number | null) => void;
-  /**
-   * Draw the median tick. On by default.
-   *
-   * Off for a chart whose x axis is already a value scale: the watchlist's
-   * ratings histogram runs 1★ to 5★, so a median drawn across the COUNT axis
-   * marks the middle of the bar heights, which is a fact about the chart's own
-   * shape rather than about the ratings. The median that matters there is a
-   * position along x, and it goes in the takeaway instead.
-   */
+  // The median bar height can be mistaken for the median rating on a histogram.
   showMedian?: boolean;
 }) {
   const { tokens } = useTheme();

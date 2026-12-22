@@ -11,7 +11,6 @@ const STORY_HEADLINES: Record<string, string> = {
   binges: "Days with two or more",
   franchises: "Multi-film arcs",
   stats: "The shape of it",
-  watchlist: "My watchlist",
 };
 
 export const size = { width: 1200, height: 630 };

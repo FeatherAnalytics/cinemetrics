@@ -95,6 +95,11 @@ describe("filterWatches", () => {
     expect(filterWatches(all, EMPTY)).toHaveLength(3);
   });
 
+  it("matches an older Science Fiction link to the Sci-Fi tag", () => {
+    const watch = makeWatch(makeFilm({ genres: ["Horror", "Sci-Fi"] }));
+    expect(filterWatches([watch, w1], { ...EMPTY, genreTag: "Science Fiction" })).toEqual([watch]);
+  });
+
   it("filters by genre", () => {
     const filters: Filters = { ...EMPTY, genres: new Set<GenreKey>(["Horror"]) };
     const result = filterWatches(all, filters);

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { Filters } from "./store";
-import type { Film, EnrichedWatch, WatchlistFilm } from "./types";
-import { genreBars, PRE_MILLENNIUM, watchlistSummary } from "./watchlistChart";
+import type { Film, EnrichedWatch } from "./types";
 import { primaryGenre } from "./palette";
 import { watchKey } from "./brush";
 import { travelLeg, type TravelLeg } from "./travel";
@@ -28,8 +27,6 @@ export type ChartId =
   | "rewatch"
   | "keywords"
   | "franchise"
-  // The stats set. These render only while the stats story is active, and when
-  // they do, the eight above do not: see the `mode` field in ExplorerApp.
   | "velocity"
   | "cumulative"
   | "ytd"
@@ -39,43 +36,14 @@ export type ChartId =
   | "genrebox"
   | "flagpole"
   | "pairing"
-  // The heart set. Same arrangement as the stats set: these render only while the
-  // heart story is active, and the narrative eight do not.
   | "favposters"
   | "likedcurve"
   | "heartpredictors"
   | "favtie"
-  | "favdirectors"
-  // The watchlist set. These plot films that have never been watched, so unlike
-  // the sets above they share no data with the others at all — not a different
-  // question about the same watches, a different list entirely.
-  | "wlgenres"
-  | "wlkeywords"
-  | "wlorigin"
-  | "wlbarcode"
-  | "wlscores";
+  | "favdirectors";
 
-/**
- * Which group of charts a story puts on the page.
- *
- * "landing" is the page with no story running: the statistical charts, plus the
- * three narrative charts that carry a finding of their own. It is a READ rather
- * than an invitation, which is why it is a chart set and not a story with a chip.
- *
- * "narrative" is what every filter-driven story shows, and "heart" what the
- * favorites story shows. Both REPLACE the landing set, because their charts answer
- * a different question with a different vocabulary and two sets side by side read
- * as sixteen charts rather than one view.
- *
- * "watchlist" replaces the landing set for a harder reason than the other two:
- * its charts plot films with no viewing history at all, so every landing,
- * narrative and heart chart — all of which walk the watch log — would be empty
- * beside them rather than merely off-topic.
- *
- * Declared on the story rather than hardcoded at the render site, so adding a set
- * is a story field instead of another branch in ExplorerApp.
- */
-export type ChartSet = "landing" | "narrative" | "heart" | "watchlist";
+// Stats reuses the landing charts and groups them into story beats.
+export type ChartSet = "landing" | "narrative" | "heart";
 
 export type StoryFocus = {
   primary: ChartId;
@@ -88,12 +56,7 @@ export type StoryResult = {
   /**
    * The headline cut down to chip size, for the second line of the invitation.
    *
-   * MEASURED here beside the headline, from the same locals, rather than written
-   * out as a second string somewhere else. Every figure in these headlines moves
-   * with the data — the double-feature count grows, the leading franchise
-   * changes, the watchlist is re-exported nightly — so a hand-copied teaser is a
-   * copy of a number that moves, and the next update would only have to change
-   * one of the two for the chip to contradict the chart it points at.
+   * Compute both together so the chip and headline stay in sync after updates.
    *
    * Left off where the headline carries no figure to cut down to. `storyTeaser`
    * then falls back to the headline itself, which is already the finding at chip
@@ -108,8 +71,7 @@ export type StoryResult = {
   rollingDimension?: string;
   monthFocus?: number; // 0–11: the swim lane spotlights this month, dims the rest
   yearMeans?: boolean; // swim lane marks each year-row's average rating
-  // Per-chart prose tying the story to what each relevant chart shows. Rendered
-  // in the right-hand story panel (desktop) and inline under each chart (mobile).
+  // The primary note appears with the headline, the rest beside their charts.
   notes?: Partial<Record<ChartId, string>>;
 };
 
@@ -131,15 +93,6 @@ export type StoryConfig = {
    */
   hide?: ChartId[];
   /**
-   * Whether this is the page a reader lands on rather than a story they choose.
-   *
-   * The landing story gets no chip: it is not an invitation, it is the default
-   * view. Its annotation still renders, which is the whole reason it stays a story
-   * rather than becoming loose config, because the October finding is the best
-   * single line on the page and it has to be computed from the filtered watches.
-   */
-  landing?: boolean;
-  /**
    * The chart set this story shows. Defaults to "narrative".
    *
    * A story that names a set other than "narrative" also wants
@@ -149,18 +102,7 @@ export type StoryConfig = {
    * follow the rail.
    */
   chartSet?: ChartSet;
-  /**
-   * `watchlist` is a third, OPTIONAL argument rather than a different signature
-   * for the one story that needs it. Optional on both sides: every other compute
-   * declares two parameters and stays assignable, and every caller with no
-   * watchlist to give — the tests, and anything reading a payload written before
-   * dim_watchlist existed — can still call with two.
-   */
-  compute: (
-    films: Film[],
-    watches: EnrichedWatch[],
-    watchlist?: WatchlistFilm[],
-  ) => StoryResult;
+  compute: (films: Film[], watches: EnrichedWatch[]) => StoryResult;
   /**
    * Whether filtering by hand drops out of this story. Defaults to true.
    *
@@ -200,7 +142,7 @@ export type StoryConfig = {
   recomputeOnFilter?: boolean;
 };
 
-export function octoberStory(watches: EnrichedWatch[]): StoryResult {
+function octoberStory(watches: EnrichedWatch[]): StoryResult {
   const years = new Map<number, { year: number; total: number; horror: number }>();
   for (const w of watches) {
     if (w.d.getUTCMonth() !== 9) continue;
@@ -690,48 +632,7 @@ function computeStats(_films: Film[], watches: EnrichedWatch[]): StoryResult {
   };
 }
 
-// Letterboxd keeps films on the watchlist until the owner removes them.
-function computeWatchlist(
-  _films: Film[],
-  _watches: EnrichedWatch[],
-  watchlist: WatchlistFilm[] = [],
-): StoryResult {
-  if (watchlist.length === 0) {
-    return { headline: "No watchlist data", chip: "Watchlist" };
-  }
-
-  const { total, watched, preMillenniumShare } = watchlistSummary(watchlist);
-  const topGenre = genreBars(watchlist, 1)[0];
-  const pct = Math.round(100 * preMillenniumShare);
-
-  // Both numbers are measured here rather than written down, so the line cannot
-  // drift from the charts underneath it.
-  const headline = `${total} films on the list, ${pct}% of them from before ${PRE_MILLENNIUM}`;
-
-  return {
-    headline,
-    teaser: `${pct}% of the ${total} films predate ${PRE_MILLENNIUM}`,
-    chip: "Watchlist",
-    subtext: watched ? `I’ve seen ${watched} of them. ${total - watched} remain.` : undefined,
-    notes: {
-      // A SHARE, not the raw count: the bar already carries the count, so
-      // repeating it says the same number twice, while the share against the
-      // list is the part the chart cannot show — genres overlap, so the bars
-      // do not sum to anything a reader could divide by.
-      ...(topGenre
-        ? {
-            wlgenres: `${topGenre.label} makes up ${Math.round(
-              (100 * topGenre.count) / watchlist.length,
-            )}% of the watchlist.`,
-          }
-        : {}),
-    },
-  };
-}
-
 export const STORIES: StoryConfig[] = [
-  // Chip order is this array's order, most inviting first. `stats` is the landing
-  // story and is filtered out of the strip, so it sits last.
   {
     id: "heart",
     label: "Favs and likes",
@@ -808,42 +709,12 @@ export const STORIES: StoryConfig[] = [
     scrollToPrimary: false,
     recomputeOnFilter: true,
   },
-  {
-    id: "watchlist",
-    label: "Watchlist",
-    // `dim` is empty for the same reason the landing story's is: the other
-    // charts are ABSENT here, not faded.
-    focus: { primary: "wlbarcode", emphasize: ["wlbarcode", "wlgenres"], dim: [] },
-    chartSet: "watchlist",
-    compute: computeWatchlist,
-    // The three flags a non-narrative chart set wants, for the reasons on each:
-    // the rail stays live, the whole page is this story's first chart, and the
-    // headline has to follow the rail or it keeps claiming all 136 films over
-    // charts showing the 19 that survived a filter.
-    dismissOnFilter: false,
-    scrollToPrimary: false,
-    recomputeOnFilter: true,
-  },
 ];
 
-/**
- * The chart set an active story asks for, or "narrative" when none is active.
- *
- * The single place that answers the question, so a new set never needs a second
- * branch at a render site to be added.
- */
 export function chartSetFor(activeStory: string | null): ChartSet {
-  if (!activeStory) return LANDING_STORY?.chartSet ?? "landing";
+  if (!activeStory) return "landing";
   return STORIES.find((s) => s.id === activeStory)?.chartSet ?? "narrative";
 }
-
-/**
- * The story that renders with nothing selected. There is exactly one.
- *
- * Held as a lookup rather than an id constant so removing the `landing` flag is
- * enough to turn it back into an ordinary story.
- */
-export const LANDING_STORY: StoryConfig | undefined = STORIES.find((s) => s.id === "stats");
 
 /** The charts an active story suppresses entirely. */
 export function hiddenCharts(activeStory: string | null): ChartId[] {
@@ -886,7 +757,7 @@ export const TEASER_MAX = 48;
 export function storyTeaser(id: string, result?: StoryResult): string | undefined {
   const story = STORIES.find((s) => s.id === id);
   if (!story) return undefined;
-  const r = result ?? story.compute([], [], []);
+  const r = result ?? story.compute([], []);
   return r.teaser ?? r.headline;
 }
 
@@ -894,10 +765,9 @@ export function storyTeaser(id: string, result?: StoryResult): string | undefine
 export function computeStoryHeadlines(
   films: Film[],
   watches: EnrichedWatch[],
-  watchlist: WatchlistFilm[] = [],
 ): { id: string; label: string; headline: string; chip: string; teaser?: string }[] {
-  return STORIES.filter((s) => !s.landing).map((s) => {
-    const r = s.compute(films, watches, watchlist);
+  return STORIES.map((s) => {
+    const r = s.compute(films, watches);
     return {
       id: s.id,
       label: s.label,

@@ -2,6 +2,7 @@
 
 import { useExplorer } from "@/lib/store";
 import { useTheme, hairline } from "@/lib/theme";
+import { StoryChartNote } from "../StoryChartNote";
 import { MonthlyPace } from "./MonthlyPace";
 import { ViewingsToDate } from "./ViewingsToDate";
 import { ViewingVelocity } from "./ViewingVelocity";
@@ -19,7 +20,10 @@ const BEATS = [
   },
   {
     headline: "Viewing pace and repeat watches",
-    charts: [ViewingVelocity, MostRewatched],
+    charts: [
+      { id: "velocity", Chart: ViewingVelocity },
+      { id: "rewatched", Chart: MostRewatched },
+    ],
   },
   {
     headline: "How my ratings vary",
@@ -53,16 +57,17 @@ export function StoryBeats({ children }: { children?: React.ReactNode }) {
             </div>
           )}
           {"charts" in beat &&
-            beat.charts.map((C, j) => (
+            beat.charts.map(({ id, Chart }) => (
               <div
-                key={j}
+                key={id}
                 className="mt-3 rounded-md border p-4"
                 style={{
                   background: "var(--surface-card)",
                   borderColor: hairline(tokens.ink.primary, 9),
                 }}
               >
-                <C />
+                <StoryChartNote target={id} />
+                <Chart />
               </div>
             ))}
           {"Panel" in beat && beat.Panel && <beat.Panel />}

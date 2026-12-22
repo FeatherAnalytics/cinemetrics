@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useExplorer } from "@/lib/store";
-import { octoberStory } from "@/lib/stories";
 import { primaryGenre } from "@/lib/palette";
 import { useTheme } from "@/lib/theme";
 import { BrushRectOverlay, rectContains, useDragRect, watchKey } from "@/lib/brush";
@@ -12,7 +11,6 @@ import { isFav } from "@/lib/fourFavs";
 import { heartDim } from "@/lib/heartLens";
 import { favColor, StarMarker } from "@/lib/favMarker";
 import type { EnrichedWatch } from "@/lib/types";
-import { ChartTakeaway } from "./ChartTakeaway";
 
 const MARGIN_LEFT = 55;
 const MARGIN_TOP = 8;
@@ -43,7 +41,6 @@ export function SwimLaneChart() {
     setSelection,
     storyResult,
     heartLens,
-    activeStory,
   } = useExplorer();
   const { tokens } = useTheme();
   const [hover, setHover] = useState<{ x: number; y: number; w: EnrichedWatch } | null>(null);
@@ -79,13 +76,6 @@ export function SwimLaneChart() {
   );
 
   const hasSel = selectedId != null;
-
-  const octoberHorror = useMemo(() => {
-    const october = filtered.filter((w) => w.d.getUTCMonth() === 9);
-    if (october.length < 10 || new Set(october.map((w) => primaryGenre(w.film))).size < 2)
-      return null;
-    return octoberStory(october);
-  }, [filtered]);
 
   // Geometry is memoized so hover state changes only re-render the tooltip,
   // not the full field of circles.
@@ -470,16 +460,6 @@ export function SwimLaneChart() {
         </button>
       </div>
       <div ref={scroller} className="overflow-x-auto">{plot}</div>
-      {/* Only with no story running. Under a story the annotation above the chart
-          is already making that story's point, and a second, unrelated fact
-          underneath competes with it: reading "October is 73% horror" beneath a
-          story about my ratings rising over time tells the reader nothing about
-          either. */}
-      {!activeStory && octoberHorror != null && (
-        <ChartTakeaway>
-          {octoberHorror.headline}.{octoberHorror.subtext && ` ${octoberHorror.subtext}`}
-        </ChartTakeaway>
-      )}
     </figure>
   );
 }

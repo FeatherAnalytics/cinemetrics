@@ -14,15 +14,11 @@ export type UrlState = {
   filters: Partial<Filters>;
 };
 
-type FilmBounds = {
+type Bounds = {
   votesBounds: [number, number];
   releaseYearBounds: [number, number];
   runtimeBounds: [number, number];
-};
-
-type Bounds = FilmBounds & {
   yearBounds: [number, number];
-  watchlistOptions: FilmBounds;
 };
 
 const STRING_FILTERS = [
@@ -61,20 +57,19 @@ export function encodeUrlState(
 ): string {
   const p = new URLSearchParams();
   if (ownsFilters(activeStory)) return "";
-  const scope = activeStory === "watchlist" ? bounds.watchlistOptions : bounds;
   for (const key of STRING_FILTERS) {
     const value = filters[key];
     if (value) p.set(key, value);
   }
-  const votes = encodeRange(filters.votesRange, scope.votesBounds);
+  const votes = encodeRange(filters.votesRange, bounds.votesBounds);
   if (votes) p.set("votes", votes);
   if (filters.genres.size > 0) p.set("genres", [...filters.genres].sort().join(","));
   const watched = encodeRange(filters.yearRange, bounds.yearBounds);
   if (watched) p.set("watched", watched);
-  const released = encodeRange(filters.releaseYearRange, scope.releaseYearBounds);
+  const released = encodeRange(filters.releaseYearRange, bounds.releaseYearBounds);
   if (released) p.set("released", released);
   if (filters.rewatch !== "all") p.set("rewatch", filters.rewatch);
-  const runtime = encodeRange(filters.runtimeRange, scope.runtimeBounds);
+  const runtime = encodeRange(filters.runtimeRange, bounds.runtimeBounds);
   if (runtime) p.set("runtime", runtime);
   const rating = encodeRange(filters.ratingRange, RATING_BOUNDS);
   if (rating) p.set("rating", rating);
@@ -87,12 +82,11 @@ export function parseUrlState(params: URLSearchParams, bounds: Bounds, pathStory
   const story = STORIES.find((s) => s.id === id)?.id ?? null;
   const filters: Partial<Filters> = {};
   if (ownsFilters(story)) return { story, filters };
-  const scope = story === "watchlist" ? bounds.watchlistOptions : bounds;
   for (const key of STRING_FILTERS) {
     const value = params.get(key);
     if (value) filters[key] = value;
   }
-  const votes = parseRange(params.get("votes"), scope.votesBounds);
+  const votes = parseRange(params.get("votes"), bounds.votesBounds);
   if (votes) filters.votesRange = votes;
   const genresRaw = params.get("genres");
   if (genresRaw) {
@@ -103,11 +97,11 @@ export function parseUrlState(params: URLSearchParams, bounds: Bounds, pathStory
   }
   const watched = parseRange(params.get("watched"), bounds.yearBounds);
   if (watched) filters.yearRange = watched;
-  const released = parseRange(params.get("released"), scope.releaseYearBounds);
+  const released = parseRange(params.get("released"), bounds.releaseYearBounds);
   if (released) filters.releaseYearRange = released;
   const rewatch = params.get("rewatch");
   if (rewatch === "first" || rewatch === "rewatch") filters.rewatch = rewatch;
-  const runtime = parseRange(params.get("runtime"), scope.runtimeBounds);
+  const runtime = parseRange(params.get("runtime"), bounds.runtimeBounds);
   if (runtime) filters.runtimeRange = runtime;
   const rating = parseRange(params.get("rating"), RATING_BOUNDS);
   if (rating) filters.ratingRange = rating;

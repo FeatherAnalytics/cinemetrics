@@ -3,16 +3,11 @@ import { encodeUrlState, parseUrlState } from "../urlState";
 import type { Filters } from "../store";
 import type { GenreKey } from "../palette";
 
-const FILM_BOUNDS = {
+const BOUNDS = {
   releaseYearBounds: [1922, 2026] as [number, number],
   votesBounds: [1, 3000000] as [number, number],
   runtimeBounds: [5, 255] as [number, number],
-};
-
-const BOUNDS = {
-  ...FILM_BOUNDS,
   yearBounds: [2019, 2026] as [number, number],
-  watchlistOptions: FILM_BOUNDS,
 };
 
 const DEFAULTS: Filters = {

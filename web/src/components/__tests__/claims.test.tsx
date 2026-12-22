@@ -29,7 +29,7 @@ function Controls() {
       <button onClick={() => setYearRange([2025, 2025])}>2025</button>
       <button onClick={() => toggleGenre("Horror")}>Horror</button>
       <button onClick={() => setRewatch("rewatch")}>Returns</button>
-      <button onClick={() => setStory("watchlist")}>Watchlist</button>
+      <button onClick={() => setStory("heart")}>Heart</button>
     </>
   );
 }
@@ -77,24 +77,25 @@ it("only highlights countries with ten distinct films with known hearts", () => 
   expect(view.container.textContent).not.toContain("known heart status");
 });
 
-it("reopens a copied Watchlist link with its filters and restores them on Back", () => {
-  const watchlist = library.watchlist!.slice(0, 2).map((f, i) => ({
+it("reopens a copied Heart link with its filters and restores them on Back", () => {
+  const films = library.films.slice(0, 2).map((f, i) => ({
     ...f, genres: [i ? "Drama" : "Horror"],
   }));
-  const dataset = { ...library, watchlist };
-  const chart = <><StatBar /><CopyChartLink anchor="chart-wlgenres" title="Genres" /></>;
+  const watches = films.map((f, i) => ({ ...library.watches[i], tmdb_id: f.tmdb_id }));
+  const dataset = { films, watches };
+  const chart = <><StatBar /><CopyChartLink anchor="chart-ratings" title="How I rate" /></>;
   const writeText = stubClipboard();
   const sender = mount(chart, dataset);
-  fireEvent.click(sender.getByText("Watchlist"));
+  fireEvent.click(sender.getByText("Heart"));
   fireEvent.click(sender.getByText("Horror"));
-  fireEvent.click(sender.getByLabelText("Copy link to Genres"));
+  fireEvent.click(sender.getByLabelText("Copy link to How I rate"));
   const [link] = writeText.mock.calls[0];
-  expect(link).toBe(`${location.origin}/s/watchlist/?genres=Horror#chart-wlgenres`);
+  expect(link).toBe(`${location.origin}/s/heart/?genres=Horror#chart-ratings`);
   sender.unmount();
 
   window.history.replaceState(null, "", link);
   const reader = mount(chart, dataset);
-  const count = () => reader.getByText("on the list").previousElementSibling?.textContent;
+  const count = () => reader.getByText("watches").previousElementSibling?.textContent;
   expect(count()).toBe("1");
   fireEvent.click(reader.getByText("Horror"));
   expect(count()).toBe("2");
@@ -184,14 +185,4 @@ it("switches to the ratings in view and hides full-log tests on a rewatch filter
   const mid = ratings.filter((w) => w.rating! >= 60 && w.rating! <= 80).length;
   expect(view.container.textContent).toContain(`${Math.round(100 * mid / ratings.length)}% of ${ratings.length} ratings`);
   expect(view.queryByRole("table")).toBeNull();
-});
-
-it("counts only unseen runtimes and discloses missing ones", () => {
-  const watchlist = [120, 240, null].map((runtime, i) => ({
-    ...library.watchlist![i], runtime, watched: i === 1,
-  }));
-  const view = mount(<StatBar />, { ...library, watchlist });
-  fireEvent.click(view.getByText("Watchlist"));
-  expect(view.container.textContent).toContain("2 hours");
-  expect(view.container.textContent).toContain("1 of 2 unseen timed");
 });

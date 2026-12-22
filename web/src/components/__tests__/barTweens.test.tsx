@@ -15,10 +15,6 @@ import { MonthlyPace } from "@/components/stats/MonthlyPace";
 import { RatingDistribution } from "@/components/stats/RatingDistribution";
 import { ViewingVelocity } from "@/components/stats/ViewingVelocity";
 import { WeekdayCounts } from "@/components/stats/WeekdayCounts";
-import { WatchlistGenres } from "@/components/watchlist/WatchlistGenres";
-import { WatchlistKeywords } from "@/components/watchlist/WatchlistKeywords";
-import { WatchlistOrigin } from "@/components/watchlist/WatchlistOrigin";
-import { WatchlistScores } from "@/components/watchlist/WatchlistScores";
 
 /**
  * The published dataset, not a fixture.
@@ -45,9 +41,7 @@ const rail: {
 /**
  * Every chart converted to `useAnimatedValues` in one tree.
  *
- * `CategoryBars` and `RankedBars` are here through their callers rather than
- * directly, because the identity requirement they impose is on the CALLER and
- * mounting them with a literal prop would test nothing.
+ * Mount CategoryBars through its callers to test the identity of the props they pass.
  *
  * The last three are the line and dot charts. `RollingRating` tweens per panel
  * and the other two per row, so each of them holds many independent instances
@@ -67,10 +61,6 @@ function AllTweenedCharts() {
       <ViewingVelocity />
       <KeywordBars />
       <CountryBars />
-      <WatchlistGenres />
-      <WatchlistKeywords />
-      <WatchlistOrigin />
-      <WatchlistScores />
       <RollingRating />
       <RewatchCadence />
       <FranchiseRuns />

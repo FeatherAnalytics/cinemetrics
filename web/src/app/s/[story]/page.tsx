@@ -13,7 +13,6 @@ const STORY_META: Record<string, { title: string; description: string }> = {
   binges: { title: "Double features", description: "Days with two or more watches." },
   franchises: { title: "Franchise runs", description: "Multi-film arcs through shared universes." },
   stats: { title: "The shape of it", description: "Viewing pace, repeat watches and the distribution of my ratings." },
-  watchlist: { title: "Watchlist", description: "Films on my watchlist by genre, release year and origin." },
 };
 
 export function generateStaticParams() {

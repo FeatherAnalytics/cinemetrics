@@ -20,6 +20,7 @@ const WIDTH = LABEL_W + COUNT_W + RATING_W;
 // The rating bars are anchored at the right and grow back toward the viewings
 // bars, so the two series meet in the middle instead of diverging from a spine.
 const RATING_ORIGIN = WIDTH;
+const HEADER_H = 12;
 const TOP_N = 12;
 // Below this length a value label will not fit inside its bar and sits outside.
 const INSIDE_MIN = 44;
@@ -174,7 +175,7 @@ export function MostRewatched() {
     );
   }
 
-  const HEIGHT = 20 + (rows.length + (tailFilms > 0 ? 1 : 0)) * (BAR_H + GAP);
+  const HEIGHT = HEADER_H + (rows.length + (tailFilms > 0 ? 1 : 0)) * (BAR_H + GAP);
   const maxN = Math.max(...rows.map((r) => r.watches.length));
   // Rating bars scale against the full 0-100 range rather than the local max, so
   // a 70 and an 80 do not read as a short bar and a huge one.
@@ -211,17 +212,9 @@ export function MostRewatched() {
         >
           MY RATING
         </text>
-        {[0, 50, 100].map((v) => {
-          const rx = RATING_ORIGIN - ratingLen(v);
-          return (
-            <text key={`rt-${v}`} x={rx} y={17} fontSize={8} fill={tokens.ink.grid} textAnchor="middle">
-              {v}
-            </text>
-          );
-        })}
 
         {rows.map((f, i) => {
-          const y = 20 + i * (BAR_H + GAP);
+          const y = HEADER_H + i * (BAR_H + GAP);
           const pick = () => pickWatches(f.watches, filters.selection, setSelection);
           const on = isPicked(f.watches, filters.selection);
           const anySelected = filters.selection != null;
@@ -332,7 +325,7 @@ export function MostRewatched() {
             // the end it ran off the left edge of the viewBox and lost its first
             // words. The track next to it is empty on this row.
             x={LABEL_W}
-            y={20 + rows.length * (BAR_H + GAP) + BAR_H / 2}
+            y={HEADER_H + rows.length * (BAR_H + GAP) + BAR_H / 2}
             fill={tokens.ink.muted}
             fontSize={11}
             textAnchor="start"

@@ -318,10 +318,6 @@ describe("chart sets", () => {
       const ids = CHART_SECTIONS.filter((s) => s.sets.includes(set)).map((s) => s.id);
       expect(ids[0], set).toBe("posterbarcode");
     }
-    // Not the watchlist. Its films have never been watched, so there is no watch
-    // to give the barcode a stripe.
-    const watchlist = CHART_SECTIONS.filter((s) => s.sets.includes("watchlist"));
-    expect(watchlist.map((s) => s.id)).not.toContain("posterbarcode");
   });
 
   it("gives every set-swapping story the three flags that make a swap work", () => {
@@ -417,7 +413,7 @@ describe("storyTeaser against the real dataset", () => {
 
   const results = STORIES.map((s) => ({
     id: s.id,
-    result: s.compute(data.films, all, data.watchlist ?? []),
+    result: s.compute(data.films, all),
   }));
 
   const figures = (s: string) => (s.match(/\d+(?:\.\d+)?/g) ?? []);

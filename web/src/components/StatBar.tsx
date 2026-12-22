@@ -11,7 +11,6 @@ import {
 } from "@/lib/stats";
 import { fmt1 } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
-import type { WatchlistFilm } from "@/lib/types";
 
 /**
  * The tiles' third subtext line, which only has content while a filter is on.
@@ -35,7 +34,7 @@ function PctLine({ children }: { children: string | null }) {
 }
 
 export function StatBar() {
-  const { all, filtered, activeStory, watchlist, filteredWatchlist } = useExplorer();
+  const { all, filtered } = useExplorer();
   const { tokens } = useTheme();
 
   const stats = useMemo(() => {
@@ -71,14 +70,6 @@ export function StatBar() {
       ? `${Math.round(stats.rating.mean)} ±${fmt1(Math.round(stats.rating.ci * 10) / 10)}`
       : `${Math.round(stats.rating.mean)}`
     : "—";
-
-  // Every tile above describes the watch LOG — hours watched, rewatch share,
-  // average rating. None of that exists for a film nobody has watched, so while
-  // the watchlist story is up the tiles report the list instead of sitting there
-  // stating figures from a dataset the charts below are not showing.
-  if (activeStory === "watchlist") {
-    return <WatchlistStats films={filteredWatchlist} total={watchlist.length} />;
-  }
 
   return (
     <div
@@ -117,79 +108,6 @@ export function StatBar() {
         </div>
         {spread && <div className="font-mono text-[9px]" style={{ color: tokens.ink.muted }}>{spread}</div>}
         <PctLine>{null}</PctLine>
-      </div>
-    </div>
-  );
-}
-
-/**
- * The same three tiles, measured against the watchlist.
- *
- * "Time to clear" is the screen-time tile's counterpart: the log's version asks
- * how long has been spent, so the list's asks how long is owed.
- *
- * "Already seen" sits under the count rather than in a tile of its own: it is a
- * caveat about that number, not a statistic beside it — the reason "136 on the
- * list" and "130 waiting" differ.
- */
-function WatchlistStats({ films, total }: { films: WatchlistFilm[]; total: number }) {
-  const { tokens } = useTheme();
-  const unseen = films.filter((f) => !f.watched);
-  const withRuntime = unseen.filter((f) => f.runtime != null && f.runtime > 0);
-  const minutes = withRuntime.reduce((sum, f) => sum + (f.runtime ?? 0), 0);
-  const screen = unseen.length > 0 && !withRuntime.length
-    ? { value: "—", unit: "" }
-    : formatScreenTime(minutes);
-  const watched = films.filter((f) => f.watched).length;
-  const isFiltered = films.length < total;
-  // Distinct production countries, counting every co-producer — the same rule
-  // the origin chart uses, so the two cannot disagree. Languages sit underneath
-  // as the subtext because they measure the same thing (how far the list
-  // reaches) at a different grain, and the gap between the two numbers is the
-  // interesting part: many countries making films in few languages.
-  const countries = new Set(films.flatMap((f) => f.production_countries)).size;
-  const languages = new Set(
-    films.map((f) => f.language).filter((l): l is string => !!l),
-  ).size;
-
-  return (
-    <div className="flex justify-between gap-2 pt-2">
-      <div className="min-w-0">
-        <div className="text-lg font-bold leading-tight lg:text-xl" style={{ color: tokens.accent }}>
-          {screen.value}
-          <span className="text-sm font-normal lg:text-base"> {screen.unit}</span>
-        </div>
-        <div className="font-mono text-[9px] uppercase tracking-[0.1em]" style={{ color: tokens.ink.muted }}>
-          time to clear
-        </div>
-        <div className="font-mono text-[9px]" style={{ color: tokens.ink.muted }}>
-          {withRuntime.length === unseen.length
-            ? `${unseen.length} unseen`
-            : `${withRuntime.length} of ${unseen.length} unseen timed`}
-        </div>
-      </div>
-      <div className="min-w-0">
-        <div className="text-lg font-bold leading-tight lg:text-xl" style={{ color: tokens.ink.primary }}>
-          {films.length}
-        </div>
-        <div className="font-mono text-[9px] uppercase tracking-[0.1em]" style={{ color: tokens.ink.muted }}>
-          on the list
-        </div>
-        {watched > 0 && (
-          <div className="font-mono text-[9px]" style={{ color: tokens.ink.muted }}>{watched} seen</div>
-        )}
-        <PctLine>
-          {isFiltered ? `${Math.round((100 * films.length) / total)}% of total` : null}
-        </PctLine>
-      </div>
-      <div className="min-w-0">
-        <div className="text-lg font-bold leading-tight lg:text-xl" style={{ color: tokens.ink.primary }}>{countries}</div>
-        <div className="font-mono text-[9px] uppercase tracking-[0.1em]" style={{ color: tokens.ink.muted }}>
-          countries
-        </div>
-        <div className="font-mono text-[9px]" style={{ color: tokens.ink.muted }}>
-          {languages} language{languages === 1 ? "" : "s"}
-        </div>
       </div>
     </div>
   );

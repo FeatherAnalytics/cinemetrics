@@ -132,11 +132,7 @@ flowchart LR
 ```
 <!--lineage:end-->
 
-The graph shows one thing worth knowing: **`stg_watchlist` currently has no consumer.** No mart
-selects from it, [`export_web.py`](../scripts/export_web.py) does not export it, and nothing in
-[`web/`](../web/) references a watchlist. The seed is built by
-[`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) and the model is typed and tested,
-but the branch stops there — it is staged and ready rather than in use.
+[`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) builds a one-time snapshot from the Letterboxd export. It flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). Only the WL badge on recommendation cards uses it. The nightly pipeline does not sync the list with Letterboxd.
 
 Current scale: <!--stat:watches-->831<!--/stat--> watches, <!--stat:films-->698<!--/stat--> films, <!--stat:candidates-->74,679<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
 
