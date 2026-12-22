@@ -514,7 +514,9 @@ function Explorer() {
   // longer exists. Every other story leaves the sections in place, where holding
   // position is the right behavior.
   useEffect(() => {
-    if (swapsChartSet(activeStory)) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (swapsChartSet(activeStory) && !window.location.hash.startsWith("#chart-")) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }, [activeStory]);
 
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
