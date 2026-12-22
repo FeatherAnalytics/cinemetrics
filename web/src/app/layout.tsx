@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Bricolage_Grotesque, Space_Mono } from "next/font/google";
 import dataset from "../../public/data/cinemetrics.json";
 import { datasetCounts, summaryLine } from "@/lib/summary";
+import { Footer } from "@/components/Footer";
 import { ThemeProvider } from "@/lib/theme";
 import "./globals.css";
 
@@ -12,6 +13,7 @@ const mono = Space_Mono({ variable: "--font-mono", subsets: ["latin"], weight: [
 // Derived from the dataset, not written by hand: the description used to say
 // "Seven years" long after the log reached eight. See lib/summary.
 const { years, filmCount } = datasetCounts(dataset);
+const lastWatch = dataset.watches.reduce((last, w) => w.date > last ? w.date : last, "");
 const DESCRIPTION = summaryLine(years, filmCount);
 
 const OG_ALT = `cinemetrics: ${DESCRIPTION}`;
@@ -60,7 +62,10 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          {children}
+          <Footer lastWatch={lastWatch} />
+        </ThemeProvider>
       </body>
     </html>
   );

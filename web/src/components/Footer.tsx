@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
-import { useExplorer } from "@/lib/store";
+import Image from "next/image";
 import { hairline, useTheme } from "@/lib/theme";
 
 const REPO_URL = "https://github.com/FeatherAnalytics/cinemetrics";
@@ -13,25 +12,18 @@ const REPO_URL = "https://github.com/FeatherAnalytics/cinemetrics";
 // the bare directory form breaks the link for anyone running the dev server.
 const DBT_DOCS_URL = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/dbt/index.html`;
 
-export function Footer() {
-  const { all } = useExplorer();
+export function Footer({ lastWatch }: { lastWatch: string }) {
   const { tokens } = useTheme();
-
-  const updated = useMemo(() => {
-    let max = 0;
-    for (const w of all) max = Math.max(max, w.d.getTime());
-    if (max === 0) return null;
-    return new Date(max).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    });
-  }, [all]);
+  const updated = lastWatch && new Date(lastWatch).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 
   return (
     <footer
-      className="mt-12 border-t pt-6 text-xs"
+      className="mx-auto mt-2 w-full max-w-7xl border-t px-6 pt-6 pb-24 text-xs lg:pb-10"
       style={{
         color: tokens.ink.muted,
         borderColor: hairline(tokens.ink.primary, 12),
@@ -60,9 +52,19 @@ export function Footer() {
           Data model docs
         </a>
         {updated && (
-          <span className="font-mono text-[#67655f]">· last logged watch {updated}</span>
+          <span className="font-mono">· last logged watch {updated}</span>
         )}
       </p>
+      <section aria-label="Credits" className="mt-4 flex flex-wrap items-center gap-3">
+        <Image
+          src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/tmdb.svg`}
+          alt="The Movie Database (TMDB)"
+          width={92}
+          height={12}
+          className="box-content rounded bg-[#032541] p-2"
+        />
+        <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      </section>
     </footer>
   );
 }
