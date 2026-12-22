@@ -5,6 +5,7 @@ import { genreBars, PRE_MILLENNIUM, watchlistSummary } from "./watchlistChart";
 import { primaryGenre } from "./palette";
 import { watchKey } from "./brush";
 import { travelLeg, type TravelLeg } from "./travel";
+import { HEART_MIN_FILMS, heartByFilm } from "./heartLens";
 import { pairedRatings } from "./stats";
 import { hasKnownRewatchState, mean } from "./statsChart";
 import {
@@ -348,13 +349,8 @@ function computeHiddenGems(films: Film[], watches: EnrichedWatch[]): StoryResult
  * asserted because the story's own filter decides which films are in scope, and a
  * hardcoded keyword would be a claim the rail could falsify.
  */
-const KEYWORD_MIN_FILMS = 10;
-
-function topKeywordHeartGap(
-  watches: EnrichedWatch[],
-): { keyword: string; pp: number } | null {
-  const hearts = new Map<number, boolean>();
-  for (const w of watches) if (w.heart != null) hearts.set(w.tmdb_id, w.heart);
+function topKeywordHeartGap(watches: EnrichedWatch[]) {
+  const hearts = heartByFilm(watches);
   if (hearts.size === 0) return null;
 
   const films = new Map<number, Film>();
@@ -366,7 +362,7 @@ function topKeywordHeartGap(
 
   const byKeyword = new Map<string, { liked: number; n: number }>();
   for (const [id, heart] of hearts) {
-    for (const kw of films.get(id)?.keywords ?? []) {
+    for (const kw of new Set(films.get(id)?.keywords)) {
       const e = byKeyword.get(kw) ?? { liked: 0, n: 0 };
       e.n += 1;
       if (heart) e.liked += 1;
@@ -374,11 +370,11 @@ function topKeywordHeartGap(
     }
   }
 
-  let best: { keyword: string; pp: number } | null = null;
+  let best: { keyword: string; pp: number; n: number } | null = null;
   for (const [keyword, e] of byKeyword) {
-    if (e.n < KEYWORD_MIN_FILMS) continue;
+    if (e.n < HEART_MIN_FILMS) continue;
     const pp = (e.liked / e.n - base) * 100;
-    if (best == null || Math.abs(pp) > Math.abs(best.pp)) best = { keyword, pp };
+    if (best == null || Math.abs(pp) > Math.abs(best.pp)) best = { keyword, pp, n: e.n };
   }
   return best;
 }
@@ -415,7 +411,7 @@ function computeRuntime(_films: Film[], watches: EnrichedWatch[]): StoryResult {
       contrarian: `On those same films, the average Metascore for long films is ${describe(critics)} the short-film average. The dots show deviations from the full-library model.`,
       ...(topKeyword && Math.abs(topKeyword.pp) >= 1
         ? {
-            keywords: `Among long films, my heart rate for “${topKeyword.keyword}” is ${Math.round(Math.abs(topKeyword.pp))} percentage points ${topKeyword.pp < 0 ? "below" : "above"} my long-film average.`,
+            keywords: `Among long films, my heart rate for “${topKeyword.keyword}” (${topKeyword.n} films with known heart status) is ${Math.round(Math.abs(topKeyword.pp))} percentage points ${topKeyword.pp < 0 ? "below" : "above"} my long-film average.`,
           }
         : {}),
     },

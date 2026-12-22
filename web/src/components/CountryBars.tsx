@@ -10,7 +10,7 @@ import { BAR_H, GAP, valueLabelFill } from "@/lib/barChart";
 import { ChartTakeaway } from "./ChartTakeaway";
 import { a11yMark } from "./stats/pick";
 import { Toggle } from "./stats/Toggle";
-import { heartDeltaPP, heartShare, ppLabel } from "@/lib/heartLens";
+import { HEART_MIN_FILMS, heartDeltaPP, heartShare, ppLabel } from "@/lib/heartLens";
 import { useAnimatedValues } from "@/lib/useAnimatedValues";
 
 const DIMENSIONS = ["country", "language"] as const;
@@ -76,23 +76,12 @@ export function CountryBars() {
     // The baseline is the whole filtered view, so it moves with the rail: a
     // deviation against a fixed 47% would be measured off films not on screen.
     const base = heartShare(watches, 1);
-    if (!base) return null;
-    const out = new Map<string, number>();
-    for (const row of agg.rows) {
-      // Membership follows the toggle, so the deviation is measured off the same
-      // films the bar beside it counts. Reading country membership while the
-      // chart ranked languages would put one row's rate against another's count.
-      const share = heartShare(
-        watches.filter((w) =>
-          isLang
-            ? w.film?.language === row.iso
-            : (w.film?.production_countries ?? []).includes(row.iso),
-        ),
-      );
-      if (share) out.set(row.iso, heartDeltaPP(share.rate, base.rate));
-    }
-    return out;
-  }, [agg.rows, watches, isLang]);
+    return agg.rows.map((row) => {
+      const share = heartShare(watches.filter((w) => row.filmIds.has(w.tmdb_id)));
+      if (!base || !share) return null;
+      return { iso: row.iso, n: share.n, pp: heartDeltaPP(share.rate, base.rate) };
+    });
+  }, [agg.rows, watches]);
 
   /**
    * The two tracks tween separately, each toward its own series.
@@ -107,10 +96,7 @@ export function CountryBars() {
    * old occupant's count. The label swaps instantly and the bar catches up.
    */
   const counts = useMemo(() => agg.rows.map((r) => r.count), [agg.rows]);
-  const devs = useMemo(
-    () => agg.rows.map((r) => heartRates?.get(r.iso) ?? 0),
-    [agg.rows, heartRates],
-  );
+  const devs = useMemo(() => heartRates.map((r) => r?.pp ?? 0), [heartRates]);
   const drawnCounts = useAnimatedValues(counts);
   const drawnDevs = useAnimatedValues(devs);
 
@@ -120,16 +106,13 @@ export function CountryBars() {
   const maxCount = agg.rows.reduce((m, r) => Math.max(m, r.count), 1);
   const tailRow = agg.tailCountries > 0;
 
-  // Furthest from my baseline either way, measured rather than asserted.
-  const topHeart = [...(heartRates?.entries() ?? [])].reduce<
-    { iso: string; pp: number } | null
-  >(
-    (best, [iso, pp]) => (best == null || Math.abs(pp) > Math.abs(best.pp) ? { iso, pp } : best),
-    null,
-  );
+  const topHeart = heartRates
+    .filter((rate) => rate !== null)
+    .filter(({ n, pp }) => n >= HEART_MIN_FILMS && Math.round(pp) !== 0)
+    .sort((a, b) => Math.abs(b.pp) - Math.abs(a.pp))[0];
 
   // Scaled against its own maximum, so the longest deviation fills the track.
-  const devMax = Math.max(0.1, ...[...(heartRates?.values() ?? [])].map(Math.abs));
+  const devMax = Math.max(0.1, ...devs.map(Math.abs));
 
   const HEIGHT = (agg.rows.length + (tailRow ? 1 : 0)) * (BAR_H + GAP) + 40;
 
@@ -210,7 +193,7 @@ export function CountryBars() {
           const countInside = barLen > INSIDE_MIN;
           // Whether the second bar exists at all is a question about the DATA,
           // so it reads the target. Only its length and side tween.
-          const dev = heartRates?.get(row.iso) ?? null;
+          const dev = heartRates[i]?.pp ?? null;
           const shownDev = drawnDevs[i];
           const devLen = dev == null ? 0 : (Math.abs(shownDev) / devMax) * DEV_HALF;
           // Grows right when I heart that country more often than average, left when
@@ -337,7 +320,7 @@ export function CountryBars() {
       {topHeart && (
         <ChartTakeaway>
           {agg.totalCountries} {isLang ? "languages" : "countries"} · {label(topHeart.iso)}{" "}
-          sits {ppLabel(topHeart.pp)} from my overall heart rate
+          sits {ppLabel(topHeart.pp)} from my overall heart rate · {topHeart.n} films with known heart status
         </ChartTakeaway>
       )}
     </figure>

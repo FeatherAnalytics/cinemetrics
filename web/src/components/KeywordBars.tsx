@@ -6,7 +6,7 @@ import { primaryGenre, type GenreKey } from "@/lib/palette";
 import { hairline, useTheme } from "@/lib/theme";
 import { watchKey } from "@/lib/brush";
 import { BAR_H, GAP } from "@/lib/barChart";
-import { heartByFilm, heartDeltaPP, ppLabel } from "@/lib/heartLens";
+import { HEART_MIN_FILMS as MIN_FILMS, heartByFilm, heartDeltaPP, ppLabel } from "@/lib/heartLens";
 import { a11yMark } from "./stats/pick";
 import { useAnimatedValues } from "@/lib/useAnimatedValues";
 
@@ -14,7 +14,6 @@ const LABEL_W = 200;
 const BAR_W = 400;
 const VALUE_W = 50;
 const WIDTH = LABEL_W + BAR_W + VALUE_W;
-const MIN_FILMS = 10;
 const TOP_N = 8;
 
 type KeywordBar = {
@@ -63,7 +62,7 @@ export function KeywordBars() {
       const kws = film.keywords;
       const genre = primaryGenre(film);
 
-      for (const kw of kws) {
+      for (const kw of new Set(kws)) {
         if (!kwMap.has(kw))
           kwMap.set(kw, { films: 0, genres: [], ids: new Set(), hearts: [] });
         const entry = kwMap.get(kw)!;
