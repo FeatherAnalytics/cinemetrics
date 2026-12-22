@@ -6,6 +6,7 @@ import { ExplorerProvider, useExplorer } from "@/lib/store";
 import { eyebrow, summaryLine } from "@/lib/summary";
 import { hairline, useTheme } from "@/lib/theme";
 import { RecommendProvider, useRecommend } from "@/lib/recommendStore";
+import { wrapTab } from "@/lib/dialog";
 import { RecommendDrawer } from "@/components/RecommendDrawer";
 import { FilterBar } from "@/components/FilterBar";
 import { SwimLaneChart, SwimLaneHeartBlurb } from "@/components/SwimLaneChart";
@@ -48,7 +49,6 @@ import { WatchlistOrigin } from "@/components/watchlist/WatchlistOrigin";
 import { StoryChips } from "@/components/StoryChips";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CopyChartLink } from "@/components/CopyChartLink";
-import { Footer } from "@/components/Footer";
 import {
   chartSetFor,
   hiddenCharts,
@@ -523,6 +523,7 @@ function Explorer() {
 
   useEffect(() => {
     if (drawerOpen) {
+      const opener = document.activeElement;
       document.body.style.overflow = "hidden";
       drawerCloseRef.current?.focus();
       const onKey = (e: KeyboardEvent) => {
@@ -531,6 +532,7 @@ function Explorer() {
       window.addEventListener("keydown", onKey);
       return () => {
         document.body.style.overflow = "";
+        if (opener instanceof HTMLElement) opener.focus();
         window.removeEventListener("keydown", onKey);
       };
     }
@@ -595,6 +597,7 @@ function Explorer() {
                 a link that announces itself as "period". */}
             <Link
               href="/lab"
+              className="underline underline-offset-2"
               prefetch={false}
               aria-label="The cutting room: charts that did not make the page"
               style={{ color: tokens.accent }}
@@ -664,15 +667,15 @@ function Explorer() {
         )}
 
         {/* One panel, two lives: a sticky sidebar at lg, a slide-in drawer below it. */}
-        <aside
+        <div
           /* rail-column rather than a desktop width class of its own: /lab draws
              the same column beside the same content, and the two pages only line
              up if one rule sets the width for both. See --rail-width in
              globals.css. */
           className={`fixed inset-y-0 left-0 z-50 w-[86%] max-w-sm transform overflow-y-auto p-4 shadow-xl transition-transform duration-300 lg:static lg:z-auto lg:mb-0 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:overflow-visible lg:p-0 lg:shadow-none ${
-            drawerOpen ? "translate-x-0" : "-translate-x-full"
+            drawerOpen ? "translate-x-0" : "invisible -translate-x-full lg:visible"
           } ${collapsed ? "lg:hidden" : "rail-column"} bg-[var(--surface-paper)] lg:bg-transparent`}
-          /* Opaque only as a drawer. At lg the aside is a flex child that
+          /* Opaque only as a drawer. At lg the panel is a flex child that
              stretches to the height of the chart column beside it, so a
              background here painted a tall block below the panel's own card.
              The inner card supplies the desktop surface; this only has to hide
@@ -681,7 +684,8 @@ function Explorer() {
              Set through a class rather than `style`, because an inline
              background would win over the lg: reset. */
           aria-label="Filters"
-          role={drawerOpen ? "dialog" : undefined}
+          onKeyDown={drawerOpen ? wrapTab : undefined}
+          role={drawerOpen ? "dialog" : "complementary"}
           aria-modal={drawerOpen || undefined}
         >
           <div className="mb-3 flex items-center justify-between lg:hidden">
@@ -721,7 +725,7 @@ function Explorer() {
             />
             <FilterBar />
           </div>
-        </aside>
+        </div>
 
         <div className="min-w-0 flex-1">
           {/* grid-cols-1 keeps the track definite. A bare grid falls back to an
@@ -797,7 +801,6 @@ function Explorer() {
           </div>
         </div>
       </div>
-      <Footer />
       <RecommendDrawer />
     </main>
   );

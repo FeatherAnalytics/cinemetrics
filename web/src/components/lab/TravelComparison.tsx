@@ -52,6 +52,7 @@ function rowAt(e: React.MouseEvent, svg: SVGSVGElement | null): RowHover | null 
 
 /** A two-bar panel for a measure where zero is the meaningful baseline. */
 function BarPair({
+  label,
   width,
   values,
   domainMax,
@@ -63,6 +64,7 @@ function BarPair({
   muted,
   mark,
 }: {
+  label: string;
   width: number;
   values: [number, number];
   domainMax: number;
@@ -91,6 +93,7 @@ function BarPair({
         height={height}
         style={{ maxWidth: "100%" }}
         role="img"
+        aria-labelledby={label}
         onMouseMove={(e) => setHover(rowAt(e, svgRef.current))}
         onMouseLeave={() => setHover(null)}
       >
@@ -208,14 +211,15 @@ export function TravelComparison({ stats }: { stats: TravelStats }) {
     <div ref={ref}>
       <div className="grid grid-cols-1 gap-8">
         <section>
-          <h4 className="text-sm font-bold" style={{ color: tokens.ink.primary }}>
+          <h3 id="travel-count" className="text-sm font-bold" style={{ color: tokens.ink.primary }}>
             Films per viewing day
-          </h4>
+          </h3>
           <p className="mt-0.5 mb-2 text-xs" style={{ color: tokens.ink.muted }}>
             {ratioLabel(stats.filmsPerDayRatio)} as many watches per flight day as per ordinary viewing day. {travel.watches} watches over{" "}
             {travel.days} flight days against {ordinary.watches} over {ordinary.days} others.
           </p>
           <BarPair
+            label="travel-count"
             width={width}
             values={[travel.filmsPerDay, ordinary.filmsPerDay]}
             domainMax={Math.ceil(travel.filmsPerDay * 2) / 2}
@@ -233,14 +237,15 @@ export function TravelComparison({ stats }: { stats: TravelStats }) {
         </section>
 
         <section>
-          <h4 className="text-sm font-bold" style={{ color: tokens.ink.primary }}>
+          <h3 id="travel-share" className="text-sm font-bold" style={{ color: tokens.ink.primary }}>
             Share of days viewing more than one film
-          </h4>
+          </h3>
           <p className="mt-0.5 mb-2 text-xs" style={{ color: tokens.ink.muted }}>
             Flight-day share divided by ordinary viewing-day share · {ratioLabel(stats.multiFilmRatio)}. {travel.multiFilmDays} of {travel.days}{" "}
             against {ordinary.multiFilmDays} of {ordinary.days}.
           </p>
           <BarPair
+            label="travel-share"
             width={width}
             values={[travel.multiFilmShare * 100, ordinary.multiFilmShare * 100]}
             domainMax={80}
@@ -258,9 +263,9 @@ export function TravelComparison({ stats }: { stats: TravelStats }) {
         </section>
 
         <section>
-          <h4 className="text-sm font-bold" style={{ color: tokens.ink.primary }}>
+          <h3 id="travel-rating" className="text-sm font-bold" style={{ color: tokens.ink.primary }}>
             Mean rating with 95% confidence intervals
-          </h4>
+          </h3>
           <p className="mt-0.5 mb-2 text-xs" style={{ color: tokens.ink.muted }}>
             Subtracting the ordinary viewing-day mean from the flight-day mean gives{" "}
             {signedLabel(stats.ratingDiff)} points. With {travel.ratingN} flight-day ratings, the 95% CI on that gap runs from{" "}
@@ -275,6 +280,7 @@ export function TravelComparison({ stats }: { stats: TravelStats }) {
               height={ratingH}
               style={{ maxWidth: "100%" }}
               role="img"
+              aria-labelledby="travel-rating"
               onMouseMove={(e) => setRatingHover(rowAt(e, ratingRef.current))}
               onMouseLeave={() => setRatingHover(null)}
             >

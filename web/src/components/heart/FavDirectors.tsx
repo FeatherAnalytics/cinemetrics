@@ -150,6 +150,7 @@ export function FavDirectors() {
 
         {rows.map((r) => {
           const key = `${r.film.tmdb_id}`;
+          const pick = () => pickWatches(r.film.watches, filters.selection, setSelection);
           const on = isPicked(r.film.watches, filters.selection);
           const dim = filters.selection != null && !on;
           const isHover = hover === key;
@@ -162,10 +163,12 @@ export function FavDirectors() {
               opacity={dim ? 0.35 : 1}
               onMouseEnter={() => setHover(key)}
               onMouseLeave={() => setHover(null)}
-              onClick={() => pickWatches(r.film.watches, filters.selection, setSelection)}
-              {...a11yMark(() => pickWatches(r.film.watches, filters.selection, setSelection), `${r.film.title}, ${r.film.rating != null ? r.film.rating : "unrated"}`, isPicked(r.film.watches, filters.selection))}
+              onClick={pick}
             >
-              <rect x={0} y={r.y} width={WIDTH} height={BAR_H} fill="transparent" />
+              <rect
+                x={0} y={r.y} width={WIDTH} height={BAR_H} fill="transparent"
+                {...a11yMark(pick, `${r.film.title}, ${r.film.rating != null ? `rating ${r.film.rating}` : "unrated"}`, on)}
+              />
 
               {r.fav && (
                 <StarMarker

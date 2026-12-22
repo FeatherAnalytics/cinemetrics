@@ -210,10 +210,12 @@ export function CountryBars() {
               onMouseEnter={() => setHover(row.iso)}
               onMouseLeave={() => setHover(null)}
               onClick={() => handleRow(row)}
-              {...a11yMark(() => handleRow(row), `${row.iso}, ${row.count} films`, sel)}
             >
               {/* Row hit area, so the whole line is clickable */}
-              <rect x={0} y={y} width={WIDTH} height={BAR_H} fill="transparent" />
+              <rect
+                x={0} y={y} width={WIDTH} height={BAR_H} fill="transparent"
+                {...a11yMark(() => handleRow(row), `${name}, ${row.count} ${row.count === 1 ? "film" : "films"}${dev == null ? "" : `, heart rate ${ppLabel(dev)} vs average`}`, sel)}
+              />
 
               <text
                 x={LABEL_W - 8}

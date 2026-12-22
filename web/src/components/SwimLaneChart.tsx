@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useExplorer } from "@/lib/store";
 import { octoberStory } from "@/lib/stories";
 import { primaryGenre } from "@/lib/palette";
@@ -13,7 +13,6 @@ import { heartDim } from "@/lib/heartLens";
 import { favColor, StarMarker } from "@/lib/favMarker";
 import type { EnrichedWatch } from "@/lib/types";
 import { ChartTakeaway } from "./ChartTakeaway";
-import { useRovingFocus } from "@/lib/useRovingFocus";
 
 const MARGIN_LEFT = 55;
 const MARGIN_TOP = 8;
@@ -56,6 +55,16 @@ export function SwimLaneChart() {
   const nYears = Math.max(1, endYear - startYear + 1);
   const CHART_WIDTH = BASE_WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
   const viewBoxHeight = MARGIN_TOP + nYears * LANE_H + MARGIN_BOTTOM;
+
+  const scroller = useRef<HTMLDivElement>(null);
+  const [touchBrush, setTouchBrush] = useState(false);
+
+  useEffect(() => {
+    const rail = scroller.current;
+    if (!rail || monthFocus == null) return;
+    const x = MARGIN_LEFT + ((monthFocus + 0.5) / 12) * CHART_WIDTH;
+    rail.scrollLeft = (x / BASE_WIDTH) * rail.scrollWidth - rail.clientWidth / 2;
+  }, [monthFocus, CHART_WIDTH]);
 
   const place = useCallback(
     (w: EnrichedWatch): { x: number; y: number } => {
@@ -275,18 +284,12 @@ export function SwimLaneChart() {
     },
   );
 
-  return (
-    <figure className="relative m-0 overflow-x-auto">
-      <div
-        className="pointer-events-none absolute right-2 top-2 rounded bg-black/50 px-2 py-0.5 text-[10px] text-white md:hidden"
-        aria-hidden
-      >
-        scroll →
-      </div>
+  const plot = (
+    <div className="relative min-w-[600px]">
       <svg
         viewBox={`0 0 ${BASE_WIDTH} ${viewBoxHeight}`}
         className="w-full chart-mark"
-        style={{ minWidth: 600, touchAction: "none" }}
+        style={{ touchAction: touchBrush ? "none" : "auto" }}
         role="group"
         tabIndex={0}
         aria-label="Swim lane chart. Arrow keys navigate marks, Enter selects."
@@ -308,6 +311,9 @@ export function SwimLaneChart() {
         }}
         onFocus={() => { if (rovingIdx < 0) setRovingIdx(0); }}
         {...handlers}
+        onPointerDown={(e) => {
+          if (e.pointerType !== "touch" || touchBrush) handlers.onPointerDown(e);
+        }}
       >
         {/* Lane backgrounds */}
         {Array.from({ length: nYears }, (_, i) => (
@@ -448,7 +454,22 @@ export function SwimLaneChart() {
           </div>
         </div>
       )}
+    </div>
+  );
 
+  return (
+    <figure className="m-0">
+      <div className="mb-2 hidden items-center justify-between gap-2 text-xs [@media(any-pointer:coarse)]:flex">
+        <span>{touchBrush ? "Drag to select watches" : "Swipe to pan across months"}</span>
+        <button
+          className="rounded border px-3 py-2"
+          aria-pressed={touchBrush}
+          onClick={() => setTouchBrush(!touchBrush)}
+        >
+          {touchBrush ? "Done brushing" : "Brush"}
+        </button>
+      </div>
+      <div ref={scroller} className="overflow-x-auto">{plot}</div>
       {/* Only with no story running. Under a story the annotation above the chart
           is already making that story's point, and a second, unrelated fact
           underneath competes with it: reading "October is 73% horror" beneath a

@@ -9,6 +9,7 @@ import { MonthlyPace } from "../stats/MonthlyPace";
 import { RatingDriversPanel } from "../stats/RatingDriversPanel";
 import { ResidualDotStack } from "../ResidualDotStack";
 import { CopyChartLink } from "../CopyChartLink";
+import { PosterBarcode } from "../PosterBarcode";
 import { CountryBars } from "../CountryBars";
 import { StatBar } from "../StatBar";
 
@@ -123,6 +124,25 @@ it("coalesces typing, copies the latest title immediately and cancels on Back", 
   fireEvent(window, new PopStateEvent("popstate"));
   vi.advanceTimersByTime(300);
   expect(location.search).toBe("");
+});
+
+it("browses the poster barcode with one tab stop and selects every watch of a film", () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  const films = library.films.slice(0, 2);
+  const watches = [0, 1, 1].map((id, i) => ({
+    ...library.watches[i], tmdb_id: films[id].tmdb_id, date: `2025-01-0${i + 1}`,
+  }));
+  const view = mount(<PosterBarcode />, { films, watches });
+  const bar = view.getByRole("slider");
+  expect(bar.tabIndex).toBe(0);
+  fireEvent.focus(bar);
+  fireEvent.keyDown(bar, { key: "ArrowRight" });
+  expect(bar.getAttribute("aria-valuetext")).toContain(films[1].title);
+  expect(view.getByRole("tooltip").textContent).toContain(films[1].title);
+  fireEvent.keyDown(bar, { key: "Enter" });
+  expect(bar.getAttribute("aria-valuemax")).toBe("2");
+  fireEvent.keyDown(bar, { key: " " });
+  expect(bar.getAttribute("aria-valuemax")).toBe("3");
 });
 
 it("keeps all 30 April days after a genre narrows a full year to one watch", () => {

@@ -272,13 +272,12 @@ export function FilterBar() {
                 className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition"
                 style={{
                   borderColor: hairline(tokens.ink.primary, 18),
-                  color: tokens.ink.secondary,
-                  opacity: active ? 1 : 0.4,
+                  color: active ? tokens.ink.secondary : tokens.ink.muted,
                 }}
               >
                 <span
                   className="inline-block h-2.5 w-2.5 rounded-full"
-                  style={{ background: tokens.genre[g] }}
+                  style={{ background: tokens.genre[g], opacity: active ? 1 : 0.4 }}
                 />
                 {g}
               </button>

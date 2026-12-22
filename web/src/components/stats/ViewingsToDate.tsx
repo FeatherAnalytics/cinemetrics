@@ -216,15 +216,15 @@ export function ViewingsToDate() {
         })}
 
         {W >= 500 && labels.map((l) => {
+          const pick = () => pickWatches(l.watches, filters.selection, setSelection);
           const on = isPicked(l.watches, filters.selection);
-          const color = on ? accent : tint(l.year);
+          const color = on ? tokens.accent : tokens.ink.secondary;
           const barLen = (l.shown / legMax) * LEG_BAR_W;
           return (
             <g
               key={l.year}
               style={{ cursor: "pointer" }}
-              onClick={() => pickWatches(l.watches, filters.selection, setSelection)}
-              {...a11yMark(() => pickWatches(l.watches, filters.selection, setSelection), `${l.year}, ${l.shown} watches`, on)}
+              onClick={pick}
             >
               <rect
                 x={legX - 3}
@@ -232,6 +232,7 @@ export function ViewingsToDate() {
                 width={LEG_YEAR_W + LEG_BAR_W + LEG_VAL_W + 12}
                 height={LEG_ROW}
                 fill="transparent"
+                {...a11yMark(pick, `${l.year}, ${l.shown} watches`, on)}
               />
               <text x={legX} y={l.y} fontSize={9} fontWeight={700} fill={color}>
                 {l.year}
@@ -241,7 +242,7 @@ export function ViewingsToDate() {
                 y={l.y - 7}
                 width={Math.max(barLen, 0.5)}
                 height={8}
-                fill={color}
+                fill={on ? accent : tint(l.year)}
                 fillOpacity={l.partial ? 0.4 : 0.85}
               />
               <text
@@ -251,7 +252,6 @@ export function ViewingsToDate() {
                 fontSize={9}
                 fontWeight={700}
                 fill={color}
-                fillOpacity={l.partial ? 0.5 : 1}
               >
                 {l.shown}
               </text>
@@ -265,7 +265,8 @@ export function ViewingsToDate() {
             <button
               key={l.year}
               onClick={() => pickWatches(l.watches, filters.selection, setSelection)}
-              style={{ color: isPicked(l.watches, filters.selection) ? accent : tint(l.year) }}
+              className="border-b-2"
+              style={{ color: isPicked(l.watches, filters.selection) ? tokens.accent : tokens.ink.secondary, borderColor: tint(l.year) }}
             >
               {l.year} · {l.shown}
             </button>

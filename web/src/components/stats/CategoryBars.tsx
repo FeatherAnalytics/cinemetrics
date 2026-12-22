@@ -36,6 +36,7 @@ export type CategoryBar = {
  * re-renders the caller without changing a single count.
  */
 export function CategoryBars({
+  label = "Category chart",
   bars,
   highlight,
   active,
@@ -46,6 +47,7 @@ export function CategoryBars({
   onHover,
   showMedian = true,
 }: {
+  label?: string;
   bars: CategoryBar[];
   /** Indices given a flat backdrop tint, e.g. the weekend. */
   highlight?: number[];
@@ -145,7 +147,7 @@ export function CategoryBars({
 
   return (
     <div ref={ref}>
-      <svg width={W} height={H} role={onPick ? "group" : "img"} aria-label={onPick ? "Category chart" : undefined} style={{ maxWidth: "100%" }}>
+      <svg width={W} height={H} role={onPick ? "group" : "img"} aria-label={label} style={{ maxWidth: "100%" }}>
         {/* Backdrop tint sits behind everything, at the lowest contrast that still
             separates: one flat band, no border, no second color. */}
         {[...hot].map((i) => (

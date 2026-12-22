@@ -73,8 +73,10 @@ export function computeMedianRating(watches: EnrichedWatch[]): number | null {
 }
 
 export function formatScreenTime(minutes: number): { value: string; unit: string } {
-  const days = minutes / 60 / 24;
-  if (days >= 1) return { value: Math.round(days).toString(), unit: days === 1 ? "day" : "days" };
+  if (minutes >= 1440) {
+    const days = Math.round(minutes / 1440);
+    return { value: days.toString(), unit: days === 1 ? "day" : "days" };
+  }
   const hours = Math.round(minutes / 60);
   return { value: hours.toString(), unit: hours === 1 ? "hour" : "hours" };
 }

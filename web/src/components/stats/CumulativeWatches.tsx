@@ -184,7 +184,7 @@ export function CumulativeWatches() {
           {isFiltered ? `${bands[0].key} vs rest` : "all films"}
         </span>
         {polys.map((p) => (
-          <span key={p.key} className="inline-flex items-center gap-1" style={{ color: p.color }}>
+          <span key={p.key} className="inline-flex items-center gap-1" style={{ color: tokens.ink.secondary }}>
             <span className="inline-block h-2 w-2" style={{ background: p.color }} />
             {p.key} {p.at}
             {p.stars != null && <> · {p.stars.toFixed(1)}★</>}

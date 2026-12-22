@@ -8,7 +8,6 @@ import { likedOnly } from "@/lib/heartLens";
 import { primaryGenre } from "@/lib/palette";
 import { sliceStops } from "@/lib/posterSlice";
 import { posterUrl } from "@/lib/fourFavs";
-import type { EnrichedWatch } from "@/lib/types";
 import { watchKey } from "@/lib/brush";
 import { pickWatches } from "@/components/stats/pick";
 
@@ -103,13 +102,12 @@ export function PosterBarcode() {
   const { filtered, all, setSelection, heartLens, activeStory, storyResult, filters } = useExplorer();
   const { tokens } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // x and figW travel with the watch: both come off the same getBoundingClientRect
-  // as the hit test, so the tooltip is placed from the geometry that picked the
-  // film rather than from a second, later measurement.
-  const [hover, setHover] = useState<{ x: number; figW: number; w: EnrichedWatch } | null>(null);
+  const [cursor, setCursor] = useState<{ index: number; width: number } | null>(null);
 
   useEffect(() => {
-    const dismiss = () => setHover(null);
+    const dismiss = () => {
+      if (!canvasRef.current?.matches(":focus-visible")) setCursor(null);
+    };
     window.addEventListener("scroll", dismiss, { passive: true });
     return () => window.removeEventListener("scroll", dismiss);
   }, []);
@@ -187,53 +185,73 @@ export function PosterBarcode() {
 
   if (watches.length === 0) return null;
 
-  const at = (clientX: number): { x: number; figW: number; w: EnrichedWatch } | null => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const i = Math.floor((x / rect.width) * watches.length);
-    const w = watches[Math.max(0, Math.min(watches.length - 1, i))];
-    return w ? { x, figW: rect.width, w } : null;
+  const last = watches.length - 1;
+  const index = Math.min(cursor?.index ?? 0, last);
+  const watch = watches[index];
+  const readout = barcodeLabel({ ...watch, genre: primaryGenre(watch.film) });
+  const poster = cursor ? posterUrl(watch.film?.poster) : null;
+
+  const at = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const { left, width } = e.currentTarget.getBoundingClientRect();
+    const i = Math.floor(((e.clientX - left) / width) * watches.length);
+    return { index: Math.max(0, Math.min(last, i)), width };
   };
 
-  const poster = hover ? posterUrl(hover.w.film?.poster) : null;
+  const pick = (id: number) => {
+    pickWatches(watches.filter((w) => w.tmdb_id === id), filters.selection, setSelection);
+  };
 
   return (
-    // Relative, so the tooltip is placed against the figure. The figure is the
-    // canvas's own box, so a pointer offset measured off the canvas is already
-    // in the tooltip's coordinate space.
     <figure className="relative m-0">
       <canvas
         ref={canvasRef}
         style={{ display: "block", width: "100%", height: H, cursor: "pointer" }}
-        role="img"
-        aria-label={`Every watch since ${firstWatchYear(watches)}, in order, as a slice of its own poster`}
-        onMouseMove={(e) => setHover(at(e.clientX))}
-        onMouseLeave={() => setHover(null)}
-        onClick={(e) => {
-          const hit = at(e.clientX);
-          if (hit) {
-            const filmWatches = watches.filter((w) => w.tmdb_id === hit.w.tmdb_id);
-            pickWatches(filmWatches, filters.selection, setSelection);
+        role="slider"
+        tabIndex={0}
+        aria-label={`Every watch since ${firstWatchYear(watches)}. Arrow keys browse, Enter selects a film.`}
+        aria-describedby={cursor ? "poster-detail" : undefined}
+        aria-valuemin={1}
+        aria-valuemax={watches.length}
+        aria-valuenow={index + 1}
+        aria-valuetext={`${watch.film?.title ?? watch.tmdb_id}, ${readout}`}
+        onFocus={(e) => setCursor({ index, width: e.currentTarget.clientWidth })}
+        onBlur={() => setCursor(null)}
+        onKeyDown={(e) => {
+          let next = index;
+          switch (e.key) {
+            case "Escape": setCursor(null); return;
+            case "Home": next = 0; break;
+            case "End": next = last; break;
+            case "ArrowLeft":
+            case "ArrowDown": next = Math.max(0, index - 1); break;
+            case "ArrowRight":
+            case "ArrowUp": next = Math.min(last, index + 1); break;
+            case "Enter":
+            case " ": pick(watch.tmdb_id); break;
+            default: return;
           }
+          e.preventDefault();
+          setCursor({ index: next, width: e.currentTarget.clientWidth });
+        }}
+        onMouseMove={(e) => setCursor(at(e))}
+        onMouseLeave={(e) => {
+          if (!e.currentTarget.matches(":focus-visible")) setCursor(null);
+        }}
+        onClick={(e) => {
+          const hit = at(e);
+          setCursor(hit);
+          pick(watches[hit.index].tmdb_id);
         }}
       />
 
-      {/* Clear of the canvas rather than of the pointer, and BELOW it.
-          The swim lane hangs its tooltip off the point's own y, but every stripe
-          here spans the full 132px: following the pointer's y would bob the box up
-          and down a film's height for no information and would sit the readout on
-          top of the hero. Anchored to an edge it tracks the pointer sideways only
-          and the barcode stays whole. Below rather than above because a 124px box
-          lifted over the canvas covers this section's own heading, its blurb and
-          the story chips above them, while downward it covers the caption, which
-          is the one line the tooltip has just made redundant. */}
-      {hover && (
+      {/* Keep the readout below the poster strip so it never covers the stripes. */}
+      {cursor && (
         <div
+          id="poster-detail"
+          role="tooltip"
           className="pointer-events-none absolute z-10 flex gap-2 rounded-md p-2 text-xs shadow"
           style={{
-            left: tipLeft(hover.x, hover.figW),
+            left: tipLeft(((index + 0.5) / watches.length) * cursor.width, cursor.width),
             top: H + 8,
             width: TIP_W,
             background: tokens.ink.primary,
@@ -245,7 +263,7 @@ export function PosterBarcode() {
                optimizer is unavailable and would need `unoptimized` anyway. */
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              key={hover?.w.tmdb_id}
+              key={watch.tmdb_id}
               src={poster}
               alt=""
               style={{
@@ -261,32 +279,23 @@ export function PosterBarcode() {
               pushing the box wider than the clamp was told it is. */}
           <div className="min-w-0">
             <div className="font-medium break-words">
-              {hover.w.film?.title ?? hover.w.tmdb_id}
+              {watch.film?.title ?? watch.tmdb_id}
             </div>
             {/* A dimmed version of the tooltip's own text color, not a fixed gray:
                 the background is ink.primary (inverted relative to the page), so
                 the muted tone has to invert with it too. */}
             <div style={{ color: tokens.ink.surface, opacity: 0.75 }}>
-              {barcodeLabel({
-                date: hover.w.date,
-                genre: primaryGenre(hover.w.film),
-                rating: hover.w.rating,
-              })}
+              {readout}
             </div>
           </div>
         </div>
       )}
 
-      {/* The count and the invitation stay on the page instead of moving into the
-          tooltip. They are the only thing telling a reader the barcode answers to
-          a pointer at all, and a hover affordance that only appears on hover is no
-          affordance. Static now, so unlike the readout it used to hold there is
-          nothing left that can change height under the pointer. */}
       <figcaption className="mt-2 text-sm" style={{ color: tokens.ink.muted }}>
         {activeStory && storyResult?.selection
           ? `${storyResult.selection.size} of ${all.length} ${all.length === 1 ? "watch" : "watches"}.`
           : `${watches.length} ${watches.length === 1 ? "watch" : "watches"}.`}
-        {" "}Tap or hover for the film.
+        {" "}Tap, hover or use arrow keys to browse. Press Enter to select.
       </figcaption>
     </figure>
   );

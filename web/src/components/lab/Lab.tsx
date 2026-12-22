@@ -132,6 +132,7 @@ export function Lab({ data }: { data: Dataset }) {
                 /cinemetrics, which Link prepends and a raw href does not. */}
             <Link
               href="/"
+              className="underline underline-offset-2"
               aria-label="Back to the dashboard"
               style={{ color: tokens.accent }}
             >

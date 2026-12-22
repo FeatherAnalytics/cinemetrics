@@ -222,6 +222,7 @@ export function MostRewatched() {
 
         {rows.map((f, i) => {
           const y = 20 + i * (BAR_H + GAP);
+          const pick = () => pickWatches(f.watches, filters.selection, setSelection);
           const on = isPicked(f.watches, filters.selection);
           const anySelected = filters.selection != null;
           const dim = anySelected && !on;
@@ -237,11 +238,13 @@ export function MostRewatched() {
               opacity={dim ? 0.35 : 1}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
-              onClick={() => pickWatches(f.watches, filters.selection, setSelection)}
-              {...a11yMark(() => pickWatches(f.watches, filters.selection, setSelection), `${f.title}, ${f.watches.length} viewings`, on)}
+              onClick={pick}
             >
               {/* Row hit area, so the whole line is clickable */}
-              <rect x={0} y={y} width={WIDTH} height={BAR_H} fill="transparent" />
+              <rect
+                x={0} y={y} width={WIDTH} height={BAR_H} fill="transparent"
+                {...a11yMark(pick, `${f.title}, ${f.watches.length} viewings${f.rating == null ? "" : `, mean rating ${Math.round(f.rating)}`}`, on)}
+              />
 
               <text
                 x={LABEL_W - 8}

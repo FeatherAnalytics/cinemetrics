@@ -419,7 +419,7 @@ export function GradSchoolEra({ stats }: { stats: EraStats }) {
       <table className="mt-5 w-full max-w-lg text-sm">
         <thead>
           <tr style={{ color: tokens.ink.muted }}>
-            <th className="py-1 text-left font-normal" />
+            <th className="py-1 text-left font-normal">Period</th>
             <th className="py-1 text-right font-normal">Watches</th>
             <th className="py-1 text-right font-normal">Per week</th>
             <th className="py-1 text-right font-normal">Mean rating</th>

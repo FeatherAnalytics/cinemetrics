@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { wrapTab } from "@/lib/dialog";
 import { useRecommend } from "@/lib/recommendStore";
 import { useExplorer } from "@/lib/store";
 import {
@@ -284,21 +285,18 @@ export function RecommendDrawer() {
 
   const ratedIds = useMemo(() => new Set(all.map((w) => w.tmdb_id)), [all]);
 
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    if (!state.open) return;
-    const opener = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dispatch({ type: "CLOSE" });
-    };
-    window.addEventListener("keydown", onKey);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const opener = document.activeElement;
+    dialog.showModal();
     return () => {
-      window.removeEventListener("keydown", onKey);
-      opener?.focus();
+      dialog.close();
+      if (opener instanceof HTMLElement) opener.focus();
     };
-  }, [state.open, dispatch]);
+  }, [state.open]);
 
   // Recommendations depend on every dashboard filter EXCEPT the brush selection,
   // which fetchRecs never reads. Memoize on the rec-relevant fields so brushing
@@ -404,17 +402,20 @@ export function RecommendDrawer() {
   });
 
   return (
-    <>
+    <dialog
+      ref={dialogRef}
+      onKeyDown={wrapTab}
+      aria-label={headerText}
+      onCancel={() => dispatch({ type: "CLOSE" })}
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-inherit backdrop:bg-transparent"
+    >
       <div
         className="fixed inset-0 z-40 bg-black/30 md:bg-black/10"
         onClick={() => dispatch({ type: "CLOSE" })}
         aria-hidden
       />
 
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label={headerText}
+      <div
         className="fixed bottom-0 left-0 right-0 z-50 max-h-[60vh] overflow-y-auto rounded-t-2xl
           border-t transition-transform duration-300
           md:bottom-auto md:left-auto md:right-0 md:top-0 md:h-full md:max-h-none md:w-[360px]
@@ -437,7 +438,6 @@ export function RecommendDrawer() {
               {headerText}
             </span>
             <button
-              ref={closeRef}
               onClick={() => dispatch({ type: "CLOSE" })}
               className="text-lg leading-none"
               style={{ color: tokens.ink.muted }}
@@ -589,7 +589,7 @@ export function RecommendDrawer() {
 
           <CredibilityPanel tokens={tokens} />
         </div>
-      </aside>
-    </>
+      </div>
+    </dialog>
   );
 }

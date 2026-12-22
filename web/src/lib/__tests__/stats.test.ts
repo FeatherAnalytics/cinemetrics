@@ -1,12 +1,18 @@
 import { describe, it, expect } from "vitest";
 import {
   computeScreenTime,
+  formatScreenTime,
   computeAvgRating,
   computeMedianRating,
   computeResiduals,
   computeRewatchShare,
 } from "../stats";
 import type { EnrichedWatch, Film } from "../types";
+
+it("pluralizes screen time after rounding days", () => {
+  expect(formatScreenTime(30 * 60)).toEqual({ value: "1", unit: "day" });
+  expect(formatScreenTime(36 * 60)).toEqual({ value: "2", unit: "days" });
+});
 
 function makeFilm(overrides: Partial<Film> = {}): Film {
   return {

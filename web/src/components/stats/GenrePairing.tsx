@@ -254,6 +254,7 @@ export function GenrePairing() {
               const v = pairs.get(`${a}|${b}`);
               if (!v) return null;
               const thin = v.n < MIN_FILMS_PER_PAIR;
+              const pick = () => pickWatches(v.watches, filters.selection, setSelection);
               const on = isPicked(v.watches, filters.selection);
               const x = pad + c * cell;
               const yy = pad + r * cell;
@@ -263,8 +264,8 @@ export function GenrePairing() {
                   style={{ cursor: "pointer" }}
                   onMouseEnter={() => setHover({ a, b, n: v.n, rating: v.rating })}
                   onMouseLeave={() => setHover(null)}
-                  onClick={() => pickWatches(v.watches, filters.selection, setSelection)}
-                  {...a11yMark(() => pickWatches(v.watches, filters.selection, setSelection), `${a} × ${b}, ${v.n} watches`, isPicked(v.watches, filters.selection))}
+                  onClick={pick}
+                  {...a11yMark(pick, `${a} × ${b}, ${v.n} watches, mean rating ${Math.round(v.rating)}`, on)}
                 >
                   {/* Cells butt together: a gutter reads as a white grid drawn
                       over the data, which fights the density ramp. */}
