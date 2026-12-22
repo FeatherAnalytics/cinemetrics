@@ -4,9 +4,10 @@ import type { Filters } from "../store";
 import type { GenreKey } from "../palette";
 
 const BOUNDS = {
-  yearBounds: [2019, 2026] as [number, number],
   releaseYearBounds: [1922, 2026] as [number, number],
+  votesBounds: [1, 3000000] as [number, number],
   runtimeBounds: [5, 255] as [number, number],
+  yearBounds: [2019, 2026] as [number, number],
 };
 
 const DEFAULTS: Filters = {
@@ -34,7 +35,7 @@ describe("encodeUrlState", () => {
     expect(encodeUrlState(DEFAULTS, null, BOUNDS)).toBe("");
   });
 
-  it("encodes nothing for a story (path-based routing)", () => {
+  it("encodes nothing for a narrative story (path-based routing)", () => {
     const filters = { ...DEFAULTS, country: "US" };
     expect(encodeUrlState(filters, "spooktober", BOUNDS)).toBe("");
   });
@@ -78,6 +79,16 @@ describe("parseUrlState", () => {
     expect(parsed.filters.releaseYearRange).toEqual([1980, 1999]);
     expect(parsed.filters.rewatch).toBe("rewatch");
     expect(parsed.filters.title).toBe("alien");
+  });
+
+  it("keeps user filters on a story with a live rail", () => {
+    const changes = {
+      votesRange: [15000, 2000000] as [number, number],
+      genreTag: "Science Fiction",
+      keyword: "rock & roll",
+    };
+    const qs = encodeUrlState({ ...DEFAULTS, ...changes }, "heart", BOUNDS);
+    expect(parseUrlState(new URLSearchParams(qs), BOUNDS).filters).toEqual(changes);
   });
 
   it("returns the story when present", () => {

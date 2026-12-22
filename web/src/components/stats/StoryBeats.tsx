@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useExplorer } from "@/lib/store";
 import { useTheme, hairline } from "@/lib/theme";
+import { StoryChartNote } from "../StoryChartNote";
 import { MonthlyPace } from "./MonthlyPace";
 import { ViewingsToDate } from "./ViewingsToDate";
 import { ViewingVelocity } from "./ViewingVelocity";
@@ -10,36 +11,29 @@ import { RatingDriversPanel } from "./RatingDriversPanel";
 
 const BEATS = [
   {
-    headline: "I watch in bursts, not habits.",
+    headline: "When do I watch the most?",
     Chart: MonthlyPace,
   },
   {
-    headline: "The pandemic is the shape of this dataset.",
+    headline: "How the years compare",
     Chart: ViewingsToDate,
   },
   {
-    headline: "When I stopped finding films, I started returning to them.",
-    charts: [ViewingVelocity, MostRewatched],
+    headline: "Viewing pace and repeat watches",
+    charts: [
+      { id: "velocity", Chart: ViewingVelocity },
+      { id: "rewatched", Chart: MostRewatched },
+    ],
   },
   {
-    headline: "Small but real.",
+    headline: "How my ratings vary",
     Panel: RatingDriversPanel,
   },
 ] as const;
 
 export function StoryBeats({ children }: { children?: React.ReactNode }) {
   const { tokens } = useTheme();
-  const [diveOpen, setDiveOpen] = useState(() => {
-    try { return new URLSearchParams(window.location.search).get("dive") === "1"; }
-    catch { return false; }
-  });
-  useEffect(() => {
-    const p = new URLSearchParams(window.location.search);
-    if (diveOpen) p.set("dive", "1"); else p.delete("dive");
-    const qs = p.toString();
-    const url = qs ? `${window.location.pathname}?${qs}${window.location.hash}` : `${window.location.pathname}${window.location.hash}`;
-    window.history.replaceState(null, "", url);
-  }, [diveOpen]);
+  const { diveOpen, setDiveOpen } = useExplorer();
 
   return (
     <div className="flex flex-col gap-8">
@@ -63,16 +57,17 @@ export function StoryBeats({ children }: { children?: React.ReactNode }) {
             </div>
           )}
           {"charts" in beat &&
-            beat.charts.map((C, j) => (
+            beat.charts.map(({ id, Chart }) => (
               <div
-                key={j}
+                key={id}
                 className="mt-3 rounded-md border p-4"
                 style={{
                   background: "var(--surface-card)",
                   borderColor: hairline(tokens.ink.primary, 9),
                 }}
               >
-                <C />
+                <StoryChartNote target={id} />
+                <Chart />
               </div>
             ))}
           {"Panel" in beat && beat.Panel && <beat.Panel />}

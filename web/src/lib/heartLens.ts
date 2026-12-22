@@ -111,33 +111,13 @@ export function heartByFilm(watches: EnrichedWatch[]): Map<number, boolean> {
   return out;
 }
 
+export const HEART_MIN_FILMS = 10;
 
-type HeartShare = { liked: number; n: number; rate: number };
-
-/**
- * The share of a group of watches that carry the heart, over the known ones only.
- *
- * Divides by watches whose heart is KNOWN, never by the group size, which is the
- * invariant every rate in this project holds: 97 watches recorded nothing, and
- * counting them as "not liked" understates the rate by about seven points.
- *
- * Returns null below `minKnown`. A country with two known watches produces 0% or
- * 100% by arithmetic, and drawn at full length beside a rate standing on a hundred
- * it makes the loudest claim in the chart from the least evidence.
- */
-export function heartShare(
-  watches: EnrichedWatch[],
-  minKnown = 5,
-): HeartShare | null {
-  let liked = 0;
-  let n = 0;
-  for (const w of watches) {
-    if (w.heart == null) continue;
-    n += 1;
-    if (w.heart) liked += 1;
-  }
-  if (n < minKnown) return null;
-  return { liked, n, rate: liked / n };
+// A repeat watch cannot add another independent heart.
+export function heartShare(watches: EnrichedWatch[], minKnown = 5) {
+  const hearts = heartByFilm(watches);
+  if (hearts.size < minKnown) return null;
+  return { n: hearts.size, rate: [...hearts.values()].filter(Boolean).length / hearts.size };
 }
 
 /**
@@ -155,14 +135,7 @@ export function heartDeltaPP(rate: number, baseline: number): number {
   return (rate - baseline) * 100;
 }
 
-/**
- * A deviation label, in percent.
- *
- * Strictly these are percentage POINTS, and "pp" said so: a keyword at 94% against
- * a 47% baseline is +47pp, not 47% more often. The percent sign reads far better on
- * a chart, and the sign plus the blurb carry the "against my overall rate" framing
- * that the unit was doing on its own.
- */
 export function ppLabel(pp: number): string {
-  return `${pp > 0 ? "+" : pp < 0 ? "−" : ""}${Math.abs(pp).toFixed(0)}%`;
+  const r = Math.round(pp);
+  return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r)} pp`;
 }

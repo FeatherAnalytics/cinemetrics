@@ -70,17 +70,8 @@ export function Lab({ data }: { data: Dataset }) {
     {
       id: "comparison",
       title: "Comparison",
-      aim: `Travel days against ordinary days on the measures that answer: ${ratioLabel(
-        stats.filmsPerDayRatio,
-      )} more films, ratings unchanged.`,
-      // The caveat has to be about THIS panel and has to leave its finding
-      // standing. Three measures, and the ratio it names is the largest effect
-      // anywhere on the page, so a sentence talking any of them down would be
-      // arguing with the chart directly above it. What is genuinely against the
-      // presentation is where the ink goes.
-      caveat: `Three panels at equal weight, and the null result takes the most ink: the rating gap needs two whiskers and a paragraph explaining what a whisker is, while the ${ratioLabel(
-        stats.multiFilmRatio,
-      )} above it gets a bar pair and one line. Ink here follows how hard a measure is to draw, not how much it says.`,
+      aim: `I logged ${ratioLabel(stats.filmsPerDayRatio)} as many watches per flight day as per ordinary viewing day.`,
+      caveat: `The difference in ratings takes the most space to explain. The share of days with multiple watches was ${ratioLabel(stats.multiFilmRatio)} as high on flight days as on ordinary viewing days. That comparison gets just two bars and a line of text.`,
       Chart: () => <TravelComparison stats={stats} />,
     },
     {
@@ -102,7 +93,7 @@ export function Lab({ data }: { data: Dataset }) {
       title: "Mean rating per release year",
       aim: "Mean of ratings per release year.",
       caveat:
-        "Fifteen years hold one film, so their bar is that film. Mean punishes years with more ratings in the middle.",
+        "In a year with just one film, that film sets the entire bar. The mean alone hides the sample size.",
       Chart: () => <ReleaseYearBars data={data} stat="mean" />,
     },
   ];
@@ -141,6 +132,7 @@ export function Lab({ data }: { data: Dataset }) {
                 /cinemetrics, which Link prepends and a raw href does not. */}
             <Link
               href="/"
+              className="underline underline-offset-2"
               aria-label="Back to the dashboard"
               style={{ color: tokens.accent }}
             >
@@ -204,8 +196,7 @@ export function Lab({ data }: { data: Dataset }) {
               <p className="mb-2 max-w-2xl text-xs" style={{ color: tokens.ink.muted }}>
                 I was in graduate school for my Economics MS degree from{" "}
                 {monthLabel(GRAD_SCHOOL.start, "long")} to {monthLabel(GRAD_SCHOOL.end, "long")}. Two rolling lines over the whole log,
-                rating and volume, on one time axis with the span shaded on both. Neither line does
-                anything meaningful at the shading, which is the finding.
+                rating and volume, on one time axis with the span shaded on both.
               </p>
 
               <div
@@ -221,8 +212,7 @@ export function Lab({ data }: { data: Dataset }) {
               <p className="mt-3 max-w-2xl text-xs" style={{ color: tokens.ink.muted }}>
                 <span className="font-bold">Why it is here and not on the main page:</span> the
                 section spends more words refusing the causal reading than stating the finding.
-                That is the right ratio and a bad fit for a page a stranger skims, because a null
-                result needs its method shown before it means anything.
+                The comparison needs more context than the main page allows.
               </p>
             </section>
           </div>

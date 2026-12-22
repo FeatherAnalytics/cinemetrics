@@ -56,6 +56,7 @@ export function aggregateOrigin(
   byId: Map<number, Film>,
   dimension: OriginDimension = "country",
   topN = 15,
+  library = watches,
 ): CountryAgg {
   const filmsByIso = new Map<string, Set<number>>();
   const genreTally = new Map<string, Map<GenreKey, number>>();
@@ -78,7 +79,7 @@ export function aggregateOrigin(
   if (filmsByIso.size === 0) return EMPTY_AGG;
 
   const residualByFilm = new Map(
-    computeResiduals(watches, byId).films.map((f) => [f.tmdb_id, f.residual]),
+    computeResiduals(library, byId).films.map((f) => [f.tmdb_id, f.residual]),
   );
 
   const all: CountryRow[] = [];

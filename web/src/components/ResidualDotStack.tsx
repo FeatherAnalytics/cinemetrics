@@ -30,34 +30,20 @@ type Dot = FilmResidual & {
 };
 
 export function ResidualDotStack() {
-  const { filtered, byId, selectedId, setSelected, setSelection, heartLens } =
+  const { all, filtered, byId, selectedId, setSelected, setSelection, heartLens } =
     useExplorer();
   const { tokens } = useTheme();
-  // Under the lens this chart DROPS everything unhearted rather than fading it: the
-  // dots are one per film in a dense stack, so a faded dot still occupies a column
-  // and still shifts the shape.
-  //
-  // The MODEL is not narrowed with them. `computeResiduals` fits an OLS regression
-  // on whatever it is handed, so passing only the hearted films refit the critics
-  // model on a smaller, higher-rated subsample: every dot moved, R² changed, and the
-  // two views of "me versus the critics" were no longer the same chart with fewer
-  // dots but two different regressions. The fit stays on the full filtered set and
-  // only the DISPLAY drops rows.
-  const hearted = useMemo(
-    () => new Set(filtered.filter((w) => w.heart === true).map((w) => w.tmdb_id)),
-    [filtered],
-  );
+  // Fit once so a filter can hide a film without moving the others.
+  const model = useMemo(() => computeResiduals(all, byId), [all, byId]);
   const [hover, setHover] = useState<Dot | null>(null);
   const [rovingIdx, setRovingIdx] = useState(-1);
 
-  const { dots, r2, rMax, axisMax, H, baseline, dotR } = useMemo(() => {
-    const { films: allFilms, r2 } = computeResiduals(filtered, byId);
-    // Display-only narrowing, applied AFTER the fit so every surviving dot keeps the
-    // residual the full model gave it.
-    const films = heartLens ? allFilms.filter((f) => hearted.has(f.tmdb_id)) : allFilms;
+  const { dots, rMax, axisMax, H, baseline, dotR } = useMemo(() => {
+    const ids = new Set(filtered.filter((w) => !heartLens || w.heart).map((w) => w.tmdb_id));
+    const films = model.films.filter((f) => ids.has(f.tmdb_id));
     if (films.length === 0)
       return {
-        dots: [] as Dot[], r2: 0, rMax: 25, axisMax: 30, H: 240, baseline: 200, dotR: 3,
+        dots: [] as Dot[], rMax: 25, axisMax: 30, H: 240, baseline: 200, dotR: 3,
       };
 
     let rMax = 10;
@@ -123,8 +109,8 @@ export function ResidualDotStack() {
         });
       });
     });
-    return { dots, r2, rMax, axisMax, H, baseline, dotR: r };
-  }, [filtered, byId, heartLens, hearted]);
+    return { dots, rMax, axisMax, H, baseline, dotR: r };
+  }, [filtered, byId, heartLens, model]);
 
   const { rect, handlers } = useDragRect(
     () => ({ w: W, h: H }),
@@ -152,7 +138,7 @@ export function ResidualDotStack() {
   const xOfValue = (v: number) => ML + ((v + axisMax) / (2 * axisMax)) * (W - ML - MR);
   const ticks: number[] = [];
   for (let v = -rMax; v <= rMax; v += 10) ticks.push(v);
-  const pct = Math.round(r2 * 100);
+  const pct = Math.round(model.r2 * 100);
 
   return (
     <figure className="relative m-0">
@@ -192,18 +178,14 @@ export function ResidualDotStack() {
           strokeDasharray="4 4"
         />
         <text x={ML} y={baseline + 30} fill={tokens.ink.muted} fontSize={11} textAnchor="start">
-          ← I liked it less than critics
+          ← Below prediction
         </text>
         <text x={W - MR} y={baseline + 30} fill={tokens.ink.muted} fontSize={11} textAnchor="end">
-          I liked it more →
+          Above prediction →
         </text>
 
         {dots.map((d, di) => {
           const sel = d.tmdb_id === selectedId;
-          // No fade here: under the lens the unhearted films are already gone, so
-          // every dot on screen is one I hearted and dimming would be dimming the
-          // subject.
-          const fade = 1;
           const fill = tokens.genre[d.genre];
           const handlers = {
             onMouseEnter: () => setHover(d),
@@ -218,7 +200,7 @@ export function ResidualDotStack() {
               <g
                 key={d.tmdb_id}
                 style={{ cursor: "pointer" }}
-                opacity={(sel ? 1 : hasSel ? 0.25 : 0.95) * fade}
+                opacity={sel ? 1 : hasSel ? 0.25 : 0.95}
                 {...handlers}
               >
                 <StarMarker
@@ -238,7 +220,7 @@ export function ResidualDotStack() {
               cy={d.cy}
               r={sel ? dotR + 1.2 : dotR}
               fill={fill}
-              fillOpacity={(sel ? 1 : hasSel ? 0.25 : 0.85) * fade}
+              fillOpacity={sel ? 1 : hasSel ? 0.25 : 0.85}
               stroke={sel ? tokens.ui.selected : tokens.ink.surface}
               strokeWidth={sel ? 1.5 : 0.4}
               style={{ cursor: "pointer" }}
@@ -250,7 +232,7 @@ export function ResidualDotStack() {
         <BrushRectOverlay rect={rect} accent={tokens.accent} />
       </svg>
 
-      <ChartTakeaway>Critics explain {pct}% of my ratings</ChartTakeaway>
+      <ChartTakeaway>Full library · model explains {pct}% of the variation in my film ratings</ChartTakeaway>
 
       {hover && (
         <div
@@ -268,7 +250,7 @@ export function ResidualDotStack() {
             {hover.year != null ? ` (${hover.year})` : ""}
           </div>
           <div style={{ color: tokens.ink.surface, opacity: 0.75 }}>
-            Me {Math.round(hover.me)} · Critic est. {Math.round(hover.predicted)} (
+            Me {Math.round(hover.me)} · Model estimate {Math.round(hover.predicted)} (
             {hover.residual > 0 ? "+" : ""}
             {Math.round(hover.residual)})
           </div>

@@ -37,11 +37,7 @@ export function StoryChips() {
                 <span
                   className="text-[11px] leading-snug"
                   style={{
-                    // `ink.muted` is the tone this line wants, and it is what it
-                    // gets on the eight chips that are not active. On the active
-                    // one the ground is ink, and muted ink on ink falls to about
-                    // 2:1, so the second line takes the active text colour held
-                    // back instead. Same relationship, legible on both grounds.
+                    // Muted ink loses contrast on the active chip.
                     color: active
                       ? `color-mix(in srgb, ${tokens.ui.activeText} 78%, transparent)`
                       : tokens.ink.muted,

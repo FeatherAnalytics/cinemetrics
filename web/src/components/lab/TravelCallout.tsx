@@ -38,11 +38,11 @@ export function TravelCallout({ stats }: { stats: TravelStats }) {
       style={{ borderColor: tokens.ink.primary }}
     >
       <p className="text-base leading-relaxed" style={{ color: tokens.ink.primary }}>
-        I watch roughly twice as many films on a day I spend flying.{" "}
+        I logged{" "}
         {/* Two decimals, matching the other two panels. 2.1 against 1.1 is the same
             claim rounded differently, and three panels rounding one figure three
             ways is exactly what putting them behind one stats module was for. */}
-        <span className="font-mono tabular-nums">{travel.filmsPerDay.toFixed(2)}</span> per flight
+        <span className="font-mono tabular-nums">{travel.filmsPerDay.toFixed(2)}</span> watches per flight
         day against{" "}
         <span className="font-mono tabular-nums">{ordinary.filmsPerDay.toFixed(2)}</span> on an
         ordinary viewing day ({" "}
@@ -57,30 +57,11 @@ export function TravelCallout({ stats }: { stats: TravelStats }) {
       </p>
 
       <p className="mt-3 text-sm leading-relaxed" style={{ color: tokens.ink.secondary }}>
-        {stats.ratingGapIsNoise ? (
-          <>
-            What does <em>not</em> change is what I think of them. The flight mean is{" "}
-            <span className="font-mono tabular-nums">{ratingLabel(travel.meanRating)}</span>{" "}
-            against{" "}
-            <span className="font-mono tabular-nums">{ratingLabel(ordinary.meanRating)}</span>, a
-            gap of <span className="font-mono">{signedLabel(stats.ratingDiff)}</span> points on{" "}
-            <span className="font-mono tabular-nums">{travel.ratingN}</span> watches, smaller than
-            the standard error of{" "}
-            <span className="font-mono tabular-nums">{ratingLabel(stats.ratingDiffSe)}</span> that
-            comes with it. Both medians are{" "}
-            <span className="font-mono tabular-nums">{travel.medianRating}</span>. No finding here
-            about flying making a film worse, only about how many fit in a day.
-          </>
-        ) : (
-          <>
-            The flight mean is{" "}
-            <span className="font-mono tabular-nums">{ratingLabel(travel.meanRating)}</span>{" "}
-            against{" "}
-            <span className="font-mono tabular-nums">{ratingLabel(ordinary.meanRating)}</span>, a
-            gap of <span className="font-mono">{signedLabel(stats.ratingDiff)}</span> points that
-            now sits outside its interval and is worth reading.
-          </>
-        )}
+        The mean rating on flight days was {ratingLabel(travel.meanRating)} against{" "}
+        {ratingLabel(ordinary.meanRating)} on other viewing days. The gap was{" "}
+        {signedLabel(stats.ratingDiff)} points across {travel.ratingN} flight-day watches.
+        Its 95% confidence interval {stats.ratingGapIsNoise ? "includes" : "excludes"} zero.
+        The medians were {travel.medianRating} and {ordinary.medianRating}, respectively.
       </p>
 
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">

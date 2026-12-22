@@ -120,6 +120,7 @@ export function FavsAmongTheBest() {
 
         {rows.map((f, i) => {
           const y = 20 + i * (BAR_H + GAP);
+          const pick = () => pickWatches(f.watches, filters.selection, setSelection);
           const on = isPicked(f.watches, filters.selection);
           const dim = filters.selection != null && !on;
           const isHover = hover === i;
@@ -132,10 +133,12 @@ export function FavsAmongTheBest() {
               opacity={dim ? 0.35 : 1}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
-              onClick={() => pickWatches(f.watches, filters.selection, setSelection)}
-              {...a11yMark(() => pickWatches(f.watches, filters.selection, setSelection), `${f.label}, ${f.watches.length} viewings`, isPicked(f.watches, filters.selection))}
+              onClick={pick}
             >
-              <rect x={0} y={y} width={WIDTH} height={BAR_H} fill="transparent" />
+              <rect
+                x={0} y={y} width={WIDTH} height={BAR_H} fill="transparent"
+                {...a11yMark(pick, `${f.label}, ${f.watches.length} ${f.watches.length === 1 ? "viewing" : "viewings"}`, on)}
+              />
 
               {f.fav && (
                 <StarMarker

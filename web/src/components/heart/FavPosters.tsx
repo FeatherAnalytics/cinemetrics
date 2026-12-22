@@ -148,10 +148,6 @@ export function FavPosters() {
           );
         })}
       </ul>
-      <figcaption className="mt-2 text-[10px]" style={{ color: tokens.ink.muted }}>
-        Poster art from TMDB. This product uses the TMDB API but is not endorsed or
-        certified by TMDB.
-      </figcaption>
     </figure>
   );
 }

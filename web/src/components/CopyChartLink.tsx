@@ -1,29 +1,32 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useExplorer } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 
-/**
- * Hover/focus-revealed button beside a chart title that copies a deep link to
- * that chart: the current query string (filters or story) plus the section
- * anchor, so the recipient lands on the same view scrolled to the same chart.
- */
+// Read live filters because the address bar can lag behind an edit.
 export function CopyChartLink({ anchor, title }: { anchor: string; title: string }) {
   const { tokens } = useTheme();
+  const { filters, storyResult, viewUrl } = useExplorer();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const copy = async () => {
-    const url = `${window.location.origin}${window.location.pathname}${window.location.search}#${anchor}`;
+    const temporary = filters.selection && filters.selection !== storyResult?.selection;
+    if (temporary && !window.confirm("This link will omit your temporary chart selection. Copy it anyway?")) {
+      return;
+    }
+    const url = viewUrl();
+    url.hash = anchor;
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(url.href);
       setCopied(true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 1500);
     } catch {
       // Clipboard unavailable (permissions/insecure context): surface the URL
       // so the user can still copy it by hand.
-      window.prompt("Copy this link:", url);
+      window.prompt("Copy this link:", url.href);
     }
   };
 

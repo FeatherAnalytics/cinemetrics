@@ -6,6 +6,7 @@ import { ExplorerProvider, useExplorer } from "@/lib/store";
 import { eyebrow, summaryLine } from "@/lib/summary";
 import { hairline, useTheme } from "@/lib/theme";
 import { RecommendProvider, useRecommend } from "@/lib/recommendStore";
+import { wrapTab } from "@/lib/dialog";
 import { RecommendDrawer } from "@/components/RecommendDrawer";
 import { FilterBar } from "@/components/FilterBar";
 import { SwimLaneChart, SwimLaneHeartBlurb } from "@/components/SwimLaneChart";
@@ -40,15 +41,9 @@ import { SelectionPanel } from "@/components/SelectionPanel";
 import { StatBar } from "@/components/StatBar";
 import { StoryAnnotation } from "@/components/StoryAnnotation";
 import { StoryChartNote } from "@/components/StoryChartNote";
-import { WatchlistBarcode } from "@/components/watchlist/WatchlistBarcode";
-import { WatchlistScores } from "@/components/watchlist/WatchlistScores";
-import { WatchlistGenres } from "@/components/watchlist/WatchlistGenres";
-import { WatchlistKeywords } from "@/components/watchlist/WatchlistKeywords";
-import { WatchlistOrigin } from "@/components/watchlist/WatchlistOrigin";
 import { StoryChips } from "@/components/StoryChips";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CopyChartLink } from "@/components/CopyChartLink";
-import { Footer } from "@/components/Footer";
 import {
   chartSetFor,
   hiddenCharts,
@@ -133,7 +128,7 @@ export const CHART_SECTIONS: ChartSection[] = [
   },
   {
     id: "likedcurve",
-    title: "The heart follows the rating",
+    title: "Hearts by rating",
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: <LikedByRatingBlurb />,
     Chart: LikedByRating,
@@ -141,11 +136,11 @@ export const CHART_SECTIONS: ChartSection[] = [
   },
   {
     id: "heartpredictors",
-    title: "Nothing decides the ones in between",
+    title: "Hearts by group",
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: (
       <>
-        Every watch with a recorded heart, grouped.
+        Share of watches with a heart in each group.
       </>
     ),
     Chart: WhatMovesTheHeart,
@@ -153,7 +148,7 @@ export const CHART_SECTIONS: ChartSection[] = [
   },
   {
     id: "favtie",
-    title: "Four of nineteen",
+    title: "Profile favorites among my top ratings",
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: <FavsAmongTheBestBlurb />,
     Chart: FavsAmongTheBest,
@@ -161,7 +156,7 @@ export const CHART_SECTIONS: ChartSection[] = [
   },
   {
     id: "favdirectors",
-    title: "A favorite brings company",
+    title: "Directors of my favorites",
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: <FavDirectorsBlurb />,
     Chart: FavDirectors,
@@ -224,7 +219,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: (
       <>
-        Watches per calendar day, so a taller bar is a busier month.
+        Each month is adjusted for calendar days in the selected years, from the first logged watch through the last.
       </>
     ),
     Chart: MonthlyPace,
@@ -253,9 +248,6 @@ export const CHART_SECTIONS: ChartSection[] = [
   // with nothing collapsed: a box is five numbers, a flagpole is the distribution.
   {
     id: "flagpole",
-    // Every set but the watchlist, which plots films nobody has watched: this
-    // chart is built from ratings, so under that set it would draw an empty axis
-    // rather than a different view of the same question.
     sets: ["landing", "narrative", "heart"],
     title: "Ratings by release year",
     blurbClass: "mb-2 max-w-2xl text-xs",
@@ -296,7 +288,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     ),
     heartBlurb: (
       <>
-        Second thoughts on films I already loved: hearted, and returned to at least once.
+        Films I hearted and watched more than once.
       </>
     ),
     Chart: RewatchCadence,
@@ -309,7 +301,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: (
       <>
-        Each film, placed by how far my rating sits from the critics&rsquo; prediction.
+        Each film’s average rating against a prediction from Metascore, Rotten Tomatoes and IMDb across my whole library.
       </>
     ),
     heartBlurb: (
@@ -338,7 +330,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     blurbClass: "mb-3 max-w-2xl text-xs",
     blurb: (
       <>
-        Keywords I heart more often than I heart anything, and less. Distance from my overall rate, in points.
+        Heart rate by keyword, in percentage points above or below my average.
       </>
     ),
     Chart: KeywordBars,
@@ -351,7 +343,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     blurb: (
       <>
         Countries by how many of my films they made. The right column is the heart, against
-        my overall rate.
+        my overall rate in percentage points.
       </>
     ),
     Chart: CountryBars,
@@ -408,69 +400,6 @@ export const CHART_SECTIONS: ChartSection[] = [
     ),
     Chart: FranchiseRuns,
   },
-
-  // --- The watchlist set. Films with no viewing history, so none of the charts
-  // above appears here: every one of them walks the watch log. ---
-  {
-    id: "wlbarcode",
-    sets: ["watchlist"],
-    title: "Release year and genre",
-    blurbClass: "mb-2 max-w-2xl text-xs",
-    blurb: (
-      <>
-        One brick per film, colored by genre.
-      </>
-    ),
-    Chart: WatchlistBarcode,
-  },
-  {
-    id: "wlscores",
-    sets: ["watchlist"],
-    title: "Watchlist ratings",
-    blurbClass: "mb-2 max-w-2xl text-xs",
-    blurb: (
-      <>
-        TMDB&rsquo;s audience score for each film on the watchlist.
-      </>
-    ),
-    Chart: WatchlistScores,
-  },
-  {
-    id: "wlgenres",
-    sets: ["watchlist"],
-    title: "Watchlist by genre",
-    blurbClass: "mb-2 max-w-2xl text-xs",
-    blurb: (
-      <>
-        How many watchlist films carry each genre.
-      </>
-    ),
-    Chart: WatchlistGenres,
-  },
-  {
-    id: "wlorigin",
-    sets: ["watchlist"],
-    title: "Origins of the watchlist",
-    blurbClass: "mb-2 max-w-2xl text-xs",
-    blurb: (
-      <>
-        Production country or original language.
-      </>
-    ),
-    Chart: WatchlistOrigin,
-  },
-  {
-    id: "wlkeywords",
-    sets: ["watchlist"],
-    title: "Watchlist keywords",
-    blurbClass: "mb-2 max-w-2xl text-xs",
-    blurb: (
-      <>
-        Keywords shared by three or more films on the list.
-      </>
-    ),
-    Chart: WatchlistKeywords,
-  },
 ];
 
 function Explorer() {
@@ -514,13 +443,16 @@ function Explorer() {
   // longer exists. Every other story leaves the sections in place, where holding
   // position is the right behavior.
   useEffect(() => {
-    if (swapsChartSet(activeStory)) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (swapsChartSet(activeStory) && !window.location.hash.startsWith("#chart-")) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }, [activeStory]);
 
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (drawerOpen) {
+      const opener = document.activeElement;
       document.body.style.overflow = "hidden";
       drawerCloseRef.current?.focus();
       const onKey = (e: KeyboardEvent) => {
@@ -529,6 +461,7 @@ function Explorer() {
       window.addEventListener("keydown", onKey);
       return () => {
         document.body.style.overflow = "";
+        if (opener instanceof HTMLElement) opener.focus();
         window.removeEventListener("keydown", onKey);
       };
     }
@@ -593,6 +526,7 @@ function Explorer() {
                 a link that announces itself as "period". */}
             <Link
               href="/lab"
+              className="underline underline-offset-2"
               prefetch={false}
               aria-label="The cutting room: charts that did not make the page"
               style={{ color: tokens.accent }}
@@ -662,15 +596,15 @@ function Explorer() {
         )}
 
         {/* One panel, two lives: a sticky sidebar at lg, a slide-in drawer below it. */}
-        <aside
+        <div
           /* rail-column rather than a desktop width class of its own: /lab draws
              the same column beside the same content, and the two pages only line
              up if one rule sets the width for both. See --rail-width in
              globals.css. */
           className={`fixed inset-y-0 left-0 z-50 w-[86%] max-w-sm transform overflow-y-auto p-4 shadow-xl transition-transform duration-300 lg:static lg:z-auto lg:mb-0 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:overflow-visible lg:p-0 lg:shadow-none ${
-            drawerOpen ? "translate-x-0" : "-translate-x-full"
+            drawerOpen ? "translate-x-0" : "invisible -translate-x-full lg:visible"
           } ${collapsed ? "lg:hidden" : "rail-column"} bg-[var(--surface-paper)] lg:bg-transparent`}
-          /* Opaque only as a drawer. At lg the aside is a flex child that
+          /* Opaque only as a drawer. At lg the panel is a flex child that
              stretches to the height of the chart column beside it, so a
              background here painted a tall block below the panel's own card.
              The inner card supplies the desktop surface; this only has to hide
@@ -679,7 +613,8 @@ function Explorer() {
              Set through a class rather than `style`, because an inline
              background would win over the lg: reset. */
           aria-label="Filters"
-          role={drawerOpen ? "dialog" : undefined}
+          onKeyDown={drawerOpen ? wrapTab : undefined}
+          role={drawerOpen ? "dialog" : "complementary"}
           aria-modal={drawerOpen || undefined}
         >
           <div className="mb-3 flex items-center justify-between lg:hidden">
@@ -719,7 +654,7 @@ function Explorer() {
             />
             <FilterBar />
           </div>
-        </aside>
+        </div>
 
         <div className="min-w-0 flex-1">
           {/* grid-cols-1 keeps the track definite. A bare grid falls back to an
@@ -731,7 +666,7 @@ function Explorer() {
             {activeStory === "stats" && (
               <StoryBeats>
                 {sections
-                  .filter((s) => !["pace", "todate", "velocity", "rewatched"].includes(s.id))
+                  .filter((s) => !["monthly", "ytd", "velocity", "rewatched"].includes(s.id))
                   .map(({ id, title, Chart }) => (
                     <section key={id} id={`chart-${id}`} className="scroll-mt-6">
                       <h2
@@ -740,6 +675,7 @@ function Explorer() {
                       >
                         {title}
                       </h2>
+                      <StoryAnnotation target={id} />
                       <div
                         className="rounded-md border p-4"
                         style={{
@@ -795,7 +731,6 @@ function Explorer() {
           </div>
         </div>
       </div>
-      <Footer />
       <RecommendDrawer />
     </main>
   );

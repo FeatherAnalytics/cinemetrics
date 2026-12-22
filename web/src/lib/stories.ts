@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import type { Filters } from "./store";
-import type { Film, EnrichedWatch, WatchlistFilm } from "./types";
-import { genreBars, PRE_MILLENNIUM, watchlistSummary } from "./watchlistChart";
-import { primaryGenre, type GenreKey } from "./palette";
+import type { Film, EnrichedWatch } from "./types";
+import { primaryGenre } from "./palette";
 import { watchKey } from "./brush";
 import { travelLeg, type TravelLeg } from "./travel";
-import { ALPHA, anova, chicagoParts, hasKnownRewatchState, mean } from "./statsChart";
+import { HEART_MIN_FILMS, heartByFilm } from "./heartLens";
+import { pairedRatings } from "./stats";
+import { hasKnownRewatchState, mean } from "./statsChart";
 import {
   CROSSOVER_STARS,
   crossoverWatches,
@@ -26,8 +27,6 @@ export type ChartId =
   | "rewatch"
   | "keywords"
   | "franchise"
-  // The stats set. These render only while the stats story is active, and when
-  // they do, the eight above do not: see the `mode` field in ExplorerApp.
   | "velocity"
   | "cumulative"
   | "ytd"
@@ -37,43 +36,14 @@ export type ChartId =
   | "genrebox"
   | "flagpole"
   | "pairing"
-  // The heart set. Same arrangement as the stats set: these render only while the
-  // heart story is active, and the narrative eight do not.
   | "favposters"
   | "likedcurve"
   | "heartpredictors"
   | "favtie"
-  | "favdirectors"
-  // The watchlist set. These plot films that have never been watched, so unlike
-  // the sets above they share no data with the others at all — not a different
-  // question about the same watches, a different list entirely.
-  | "wlgenres"
-  | "wlkeywords"
-  | "wlorigin"
-  | "wlbarcode"
-  | "wlscores";
+  | "favdirectors";
 
-/**
- * Which group of charts a story puts on the page.
- *
- * "landing" is the page with no story running: the statistical charts, plus the
- * three narrative charts that carry a finding of their own. It is a READ rather
- * than an invitation, which is why it is a chart set and not a story with a chip.
- *
- * "narrative" is what every filter-driven story shows, and "heart" what the
- * favorites story shows. Both REPLACE the landing set, because their charts answer
- * a different question with a different vocabulary and two sets side by side read
- * as sixteen charts rather than one view.
- *
- * "watchlist" replaces the landing set for a harder reason than the other two:
- * its charts plot films with no viewing history at all, so every landing,
- * narrative and heart chart — all of which walk the watch log — would be empty
- * beside them rather than merely off-topic.
- *
- * Declared on the story rather than hardcoded at the render site, so adding a set
- * is a story field instead of another branch in ExplorerApp.
- */
-export type ChartSet = "landing" | "narrative" | "heart" | "watchlist";
+// Stats reuses the landing charts and groups them into story beats.
+export type ChartSet = "landing" | "narrative" | "heart";
 
 export type StoryFocus = {
   primary: ChartId;
@@ -86,12 +56,7 @@ export type StoryResult = {
   /**
    * The headline cut down to chip size, for the second line of the invitation.
    *
-   * MEASURED here beside the headline, from the same locals, rather than written
-   * out as a second string somewhere else. Every figure in these headlines moves
-   * with the data — the double-feature count grows, the leading franchise
-   * changes, the watchlist is re-exported nightly — so a hand-copied teaser is a
-   * copy of a number that moves, and the next update would only have to change
-   * one of the two for the chip to contradict the chart it points at.
+   * Compute both together so the chip and headline stay in sync after updates.
    *
    * Left off where the headline carries no figure to cut down to. `storyTeaser`
    * then falls back to the headline itself, which is already the finding at chip
@@ -106,8 +71,7 @@ export type StoryResult = {
   rollingDimension?: string;
   monthFocus?: number; // 0–11: the swim lane spotlights this month, dims the rest
   yearMeans?: boolean; // swim lane marks each year-row's average rating
-  // Per-chart prose tying the story to what each relevant chart shows. Rendered
-  // in the right-hand story panel (desktop) and inline under each chart (mobile).
+  // The primary note appears with the headline, the rest beside their charts.
   notes?: Partial<Record<ChartId, string>>;
 };
 
@@ -129,15 +93,6 @@ export type StoryConfig = {
    */
   hide?: ChartId[];
   /**
-   * Whether this is the page a reader lands on rather than a story they choose.
-   *
-   * The landing story gets no chip: it is not an invitation, it is the default
-   * view. Its annotation still renders, which is the whole reason it stays a story
-   * rather than becoming loose config, because the October finding is the best
-   * single line on the page and it has to be computed from the filtered watches.
-   */
-  landing?: boolean;
-  /**
    * The chart set this story shows. Defaults to "narrative".
    *
    * A story that names a set other than "narrative" also wants
@@ -147,18 +102,7 @@ export type StoryConfig = {
    * follow the rail.
    */
   chartSet?: ChartSet;
-  /**
-   * `watchlist` is a third, OPTIONAL argument rather than a different signature
-   * for the one story that needs it. Optional on both sides: every other compute
-   * declares two parameters and stays assignable, and every caller with no
-   * watchlist to give — the tests, and anything reading a payload written before
-   * dim_watchlist existed — can still call with two.
-   */
-  compute: (
-    films: Film[],
-    watches: EnrichedWatch[],
-    watchlist?: WatchlistFilm[],
-  ) => StoryResult;
+  compute: (films: Film[], watches: EnrichedWatch[]) => StoryResult;
   /**
    * Whether filtering by hand drops out of this story. Defaults to true.
    *
@@ -198,13 +142,57 @@ export type StoryConfig = {
   recomputeOnFilter?: boolean;
 };
 
-function computeSpooktober(films: Film[], watches: EnrichedWatch[]): StoryResult {
-  const octoberHorror = watches.some(
-    (w) => w.d.getUTCMonth() === 9 && primaryGenre(w.film) === "Horror",
-  );
-  if (!octoberHorror) {
-    return { headline: "No horror films watched in October yet" };
+function octoberStory(watches: EnrichedWatch[]): StoryResult {
+  const years = new Map<number, { year: number; total: number; horror: number }>();
+  for (const w of watches) {
+    if (w.d.getUTCMonth() !== 9) continue;
+    const year = w.d.getUTCFullYear();
+    const row = years.get(year) ?? { year, total: 0, horror: 0 };
+    row.total++;
+    if (primaryGenre(w.film) === "Horror") row.horror++;
+    years.set(year, row);
   }
+
+  // Split the history where horror crosses half of October's watches.
+  const periods: { start: number; end: number; total: number; horror: number; strong: boolean }[] = [];
+  for (const row of [...years.values()].sort((a, b) => a.year - b.year)) {
+    const strong = row.horror * 2 >= row.total;
+    const last = periods.at(-1);
+    if (last && last.strong === strong && last.end + 1 === row.year) {
+      last.end = row.year;
+      last.horror += row.horror;
+      last.total += row.total;
+    } else {
+      periods.push({ start: row.year, end: row.year, total: row.total, horror: row.horror, strong });
+    }
+  }
+  const latest = periods.at(-1);
+  const prior = periods.at(-2);
+  const earlier = periods.at(-3);
+  if (!latest) return { headline: "No October watches in view" };
+  const describe = (p: typeof latest) => {
+    const span = p.start === p.end ? p.start : `${p.start}–${p.end}`;
+    return `${p.horror} of ${p.total} in ${span}`;
+  };
+  const count = `October horror · ${describe(latest)}`;
+  if (latest.total < 5) return { headline: count };
+  if (!prior || prior.total < 5 || prior.end + 1 !== latest.start) {
+    if (!latest.strong || latest.start === latest.end) return { headline: count };
+    return {
+      headline: `Horror made up at least half of my October watches each year from ${latest.start} to ${latest.end}`,
+      teaser: count,
+      subtext: `Horror accounted for ${describe(latest)}.`,
+    };
+  }
+  const returned = earlier?.strong && earlier.total >= 5 && earlier.end + 1 === prior.start;
+  const change = !latest.strong ? "faded" : returned ? "returned" : "picked up";
+  return {
+    headline: `My October horror habit ${change} in ${latest.start}`,
+    subtext: `Among October watches, horror went from ${describe(prior)} to ${describe(latest)}.`,
+  };
+}
+
+function computeSpooktober(_films: Film[], watches: EnrichedWatch[]): StoryResult {
   // Filters to horror watched IN OCTOBER, not merely to horror. The story is the
   // intersection, and a genre filter alone left every chart describing my horror
   // habit year-round while the copy talked about a month. Done as a `selection` of
@@ -214,8 +202,9 @@ function computeSpooktober(films: Film[], watches: EnrichedWatch[]): StoryResult
     (w) => w.d.getUTCMonth() === 9 && primaryGenre(w.film) === "Horror",
   );
 
+  if (!octoberHorrorWatches.length) return { headline: "No horror watches in October" };
   return {
-    headline: "October is spooky season",
+    ...octoberStory(watches),
     chip: "Spooktober",
     filters: { genres: new Set(["Horror"]) },
     selection: new Set(octoberHorrorWatches.map(watchKey)),
@@ -248,7 +237,11 @@ function computeHiddenGems(films: Film[], watches: EnrichedWatch[]): StoryResult
     if (latest?.rating == null) continue;
     const film = filmMap.get(tmdb_id);
     if (!film) continue;
-    if (latest.rating >= GEM_MIN_RATING && (film.imdb_votes ?? 0) < GEM_MAX_VOTES) {
+    if (
+      latest.rating >= GEM_MIN_RATING &&
+      film.imdb_votes != null &&
+      film.imdb_votes < GEM_MAX_VOTES
+    ) {
       gems.push({ film, rating: latest.rating, watches: ws });
     }
   }
@@ -273,25 +266,19 @@ function computeHiddenGems(films: Film[], watches: EnrichedWatch[]): StoryResult
     ({ film }) =>
       film.metascore != null && film.rt_rating != null && film.imdb_rating != null,
   ).length;
-  const coverageNote =
-    withCritics < gems.length
-      ? ` Only ${withCritics} of the ${gems.length} gems have full critic scores (obscurity and critic coverage don't mix), so the rest can't be placed here.`
-      : "";
-
   return {
     headline: `Hidden gem: ${gems[0].film.title}`,
     // The headline names one film, whose title can be any length; the count and
     // the rating bar are the parts of this finding that fit a chip either way.
-    teaser: `${gems.length} films I rated ${GEM_MIN_RATING}+ that few people saw`,
+    teaser: `${gems.length} films I rated ${GEM_MIN_RATING}+ with few IMDb votes`,
     chip: "Hidden gems",
     // Matches the rule at the top of this function exactly: 80 or above, under ten
     // thousand IMDB votes. A definition that rounds off the threshold is a
     // definition the chart can be caught contradicting.
-    subtext: `A hidden gem is a film I rated ${GEM_MIN_RATING} or above that fewer than ${GEM_MAX_VOTES.toLocaleString()} people have rated on IMDB.`,
+    subtext: `A hidden gem is a film I rated ${GEM_MIN_RATING} or above that fewer than ${GEM_MAX_VOTES.toLocaleString()} people have rated on IMDb.`,
     selection,
     notes: {
-      contrarian: `The highlighted films sit far right: I rate them well above the small crowd that saw them.${coverageNote}`,
-      spiral: "Highlighted dots are films almost no one else logged.",
+      contrarian: `${withCritics} of the ${gems.length} gems have all three scores the model needs.`,
     },
   };
 }
@@ -304,13 +291,8 @@ function computeHiddenGems(films: Film[], watches: EnrichedWatch[]): StoryResult
  * asserted because the story's own filter decides which films are in scope, and a
  * hardcoded keyword would be a claim the rail could falsify.
  */
-const KEYWORD_MIN_FILMS = 10;
-
-function topKeywordHeartGap(
-  watches: EnrichedWatch[],
-): { keyword: string; pp: number } | null {
-  const hearts = new Map<number, boolean>();
-  for (const w of watches) if (w.heart != null) hearts.set(w.tmdb_id, w.heart);
+function topKeywordHeartGap(watches: EnrichedWatch[]) {
+  const hearts = heartByFilm(watches);
   if (hearts.size === 0) return null;
 
   const films = new Map<number, Film>();
@@ -322,7 +304,7 @@ function topKeywordHeartGap(
 
   const byKeyword = new Map<string, { liked: number; n: number }>();
   for (const [id, heart] of hearts) {
-    for (const kw of films.get(id)?.keywords ?? []) {
+    for (const kw of new Set(films.get(id)?.keywords)) {
       const e = byKeyword.get(kw) ?? { liked: 0, n: 0 };
       e.n += 1;
       if (heart) e.liked += 1;
@@ -330,11 +312,11 @@ function topKeywordHeartGap(
     }
   }
 
-  let best: { keyword: string; pp: number } | null = null;
+  let best: { keyword: string; pp: number; n: number } | null = null;
   for (const [keyword, e] of byKeyword) {
-    if (e.n < KEYWORD_MIN_FILMS) continue;
+    if (e.n < HEART_MIN_FILMS) continue;
     const pp = (e.liked / e.n - base) * 100;
-    if (best == null || Math.abs(pp) > Math.abs(best.pp)) best = { keyword, pp };
+    if (best == null || Math.abs(pp) > Math.abs(best.pp)) best = { keyword, pp, n: e.n };
   }
   return best;
 }
@@ -343,50 +325,35 @@ function topKeywordHeartGap(
 export const LONG_MIN = 150; // minutes
 const SHORT_MAX = 90; // minutes; the headline names it, so it may not be typed twice
 
-function computeRuntime(films: Film[], watches: EnrichedWatch[]): StoryResult {
-  const longWatches: EnrichedWatch[] = [];
-  let longSum = 0;
-  let longN = 0;
-  let shortSum = 0;
-  let shortN = 0;
-  for (const w of watches) {
-    if (w.rating == null || !w.film || w.film.runtime == null) continue;
-    if (w.film.runtime >= LONG_MIN) {
-      longSum += w.rating;
-      longN += 1;
-      longWatches.push(w);
-    } else if (w.film.runtime < SHORT_MAX) {
-      shortSum += w.rating;
-      shortN += 1;
-    }
+function computeRuntime(_films: Film[], watches: EnrichedWatch[]): StoryResult {
+  const long = watches.filter((w) => (w.film?.runtime ?? 0) >= LONG_MIN);
+  const short = watches.filter((w) => w.film?.runtime != null && w.film.runtime < SHORT_MAX);
+  const longScores = pairedRatings(long);
+  const shortScores = pairedRatings(short);
+  if (!longScores || !shortScores || Math.min(longScores.n, shortScores.n) < 5) {
+    return { headline: "Too few films with both scores to compare" };
   }
-  if (longN === 0 || shortN === 0) {
-    return { headline: "Not enough films to compare runtimes" };
-  }
-  const delta = Math.round(longSum / longN - shortSum / shortN);
-  // Scoped to the LONG films, because that is what the keyword chart is drawing
-  // once this story's filter lands. Measured over every watch instead, the note
-  // reported a keyword from the whole library and then described it as a fact about
-  // long films.
-  const topKeyword = topKeywordHeartGap(
-    watches.filter((w) => (w.film?.runtime ?? 0) >= LONG_MIN),
-  );
 
+  const describe = (d: number) =>
+    d === 0 ? "about the same as" :
+      `${Math.abs(d)} ${Math.abs(d) === 1 ? "point" : "points"} ${d > 0 ? "above" : "below"}`;
+  const mine = Math.round(longScores.me - shortScores.me);
+  const critics = Math.round(longScores.meta - shortScores.meta);
+  const topKeyword = topKeywordHeartGap(long);
   return {
-    headline: `I rate ${LONG_MIN}-min+ films ${delta} points above sub-${SHORT_MAX}s`,
-    teaser: `${LONG_MIN}-min+ films rate ${delta} points higher`,
-    chip: "The longer, the better",
-    selection: new Set(longWatches.map(watchKey)),
+    headline: `I rate ${LONG_MIN}-min+ films ${describe(mine)} sub-${SHORT_MAX}s`,
+    teaser: mine === 0
+      ? "Similar ratings for long and short films"
+      : `${LONG_MIN}-min+ vs under ${SHORT_MAX} min · ${mine > 0 ? "+" : ""}${mine} points`,
+    chip: "Runtime and ratings",
+    selection: new Set(long.map(watchKey)),
+    subtext: `I compared ${longScores.n} long films and ${shortScores.n} short films with both scores, averaging my repeat ratings for each film.`,
     notes: {
-      spiral: `The highlighted films all run ${LONG_MIN} minutes or more. They sit high in every single year band.`,
-      contrarian: "Critics barely reward length. I do: the long films skew right of the model here.",
-      ...(topKeyword
+      spiral: `The highlighted watches run ${LONG_MIN} minutes or more.`,
+      contrarian: `On those same films, the average Metascore for long films is ${describe(critics)} the short-film average. The dots show deviations from the full-library model.`,
+      ...(topKeyword && Math.abs(topKeyword.pp) >= 1
         ? {
-            // Names the keyword and the direction, never the number. The bar prints
-            // the number, and the two disagreed by a point: this helper counts every
-            // long film while the chart's film set comes from the critics model, which
-            // drops films with no critic scores.
-            keywords: `One keyword clears the evidence floor among these long films: ${topKeyword.keyword} draws the heart ${topKeyword.pp < 0 ? "less" : "more"} often than my library average. Length is not the only thing moving here.`,
+            keywords: `Among long films, my heart rate for “${topKeyword.keyword}” (${topKeyword.n} films with known heart status) is ${Math.round(Math.abs(topKeyword.pp))} percentage points ${topKeyword.pp < 0 ? "below" : "above"} my long-film average.`,
           }
         : {}),
     },
@@ -409,68 +376,31 @@ function computePickier(films: Film[], watches: EnrichedWatch[]): StoryResult {
   if (years.length < 2) {
     return { headline: "Not enough years to see a trend" };
   }
-  const first = byYear.get(years[0])!;
-  const last = byYear.get(years[years.length - 1])!;
-  const firstAvg = first.rated ? first.sum / first.rated : 0;
-  const lastAvg = last.rated ? last.sum / last.rated : 0;
-
-  /**
-   * The volume change, measured against the last COMPLETE year.
-   *
-   * The newest year in the log is only as far into itself as the last watch
-   * got, so its count is not comparable to a full one: seven months of 2026
-   * against twelve of 2019 reads as a 76% collapse where the honest figure is
-   * 51%. An average tolerates a partial year, which is why the rating half
-   * above still uses the newest one; a count does not.
-   *
-   * "Complete" is read off the data rather than the clock. Any year the log has
-   * already moved past is done with, so the rule needs no year written into it
-   * and is still right next January. Null when the first year is the only
-   * complete one, since there is then nothing to compare it against.
-   */
-  const newest = years[years.length - 1];
-  const complete = years.filter((y) => y < newest);
-  const lastFull = complete[complete.length - 1];
-  const volume =
-    lastFull > years[0]
-      ? {
-          year: lastFull,
-          n: byYear.get(lastFull)!.n,
-          pct: Math.round((100 * (first.n - byYear.get(lastFull)!.n)) / first.n),
-        }
-      : null;
-  // The same complete-year count the teaser quotes, so the headline cannot call
-  // it a decline off the partial year the teaser refuses to.
-  const watchesLess = volume ? volume.pct > 0 : last.n < first.n;
-
-  const headline =
-    watchesLess && lastAvg > firstAvg
-      ? "I watch less now, but rate higher"
-      : `From ${years[0]} to ${years[years.length - 1]}, my pace and taste shifted`;
+  // Keep both measures on the same years, excluding the unfinished last one.
+  const start = years[0];
+  const end = years[years.length - 2];
+  const first = byYear.get(start)!;
+  const last = byYear.get(end)!;
+  if (start === end || Math.min(first.n, last.n) < 5) {
+    return { headline: "Too few full years to compare", yearMeans: true };
+  }
+  const pct = Math.round((100 * (first.n - last.n)) / first.n);
+  const pace = pct > 0 ? "slows" : "picks up";
+  const volume = pct === 0
+    ? `${first.n} watches in both ${start} and ${end}`
+    : `${Math.abs(pct)}% ${pct > 0 ? "fewer" : "more"} watches in ${end} than in ${start}`;
+  const rated = Math.min(first.rated, last.rated) >= 5;
+  const avg = (row: typeof first) => (row.sum / row.rated).toFixed(1);
   return {
-    headline,
-    // The headline names a direction, not a number, and the direction the reader
-    // asked the chip to carry is the VOLUME one. Measured here from the same
-    // locals the rolling note prints, so the chip and the note are two views of
-    // one figure. Stated as two endpoints, and with its direction word measured,
-    // so it stays true if the trend reverses. Dropped where there is no complete
-    // year to compare against, which leaves `storyTeaser` on the headline.
-    ...(volume
-      ? {
-          teaser: `${Math.abs(volume.pct)}% ${volume.pct >= 0 ? "fewer" : "more"} watches in ${volume.year} than in ${years[0]}`,
-        }
-      : {}),
-    chip: "Getting pickier",
+    headline: rated
+      ? `My average rating went from ${avg(first)} in ${start} to ${avg(last)} in ${end}`
+      : volume,
+    teaser: volume,
+    chip: "Pace and ratings",
     yearMeans: true,
     notes: {
-      stripes: "Recent stripes lean crimson: higher scores across fewer films each year.",
-      spiral: `The dashed line across each row is that year's average rating: ${Math.round(firstAvg)} in ${years[0]}, ${Math.round(lastAvg)} in ${years[years.length - 1]}.`,
-      // Carries the raw counts the chip has no room for, and the percentage the
-      // chip does quote: every figure on a teaser has to appear in the story's
-      // own annotations or the two can be edited into disagreeing.
-      rolling: volume
-        ? `My overall average drifts up as the yearly pace ${volume.pct >= 0 ? "slows" : "picks up"}: ${first.n} watches in ${years[0]} against ${volume.n} in ${volume.year}, ${volume.pct >= 0 ? "down" : "up"} ${Math.abs(volume.pct)}%.`
-        : "My overall average drifts up as the yearly pace slows.",
+      spiral: "The dashed line marks each year’s average rating.",
+      rolling: pct === 0 ? volume : `The pace ${pace} between these years. ${first.n} watches in ${start} against ${last.n} in ${end}, ${pct > 0 ? "down" : "up"} ${Math.abs(pct)}%.`,
     },
   };
 }
@@ -514,19 +444,19 @@ function computeBinges(films: Film[], watches: EnrichedWatch[]): StoryResult {
   };
 
   return {
-    headline: `${bingeDays.length} double-feature days, peaking at ${peak[1].length} films on ${prettyDate(peak[0])}`,
+    headline: `${bingeDays.length} double-feature ${bingeDays.length === 1 ? "day" : "days"}, peaking at ${peak[1].length} watches on ${prettyDate(peak[0])}`,
     // Same two counts as the headline, minus the date: the date is the part a
     // reader can only use once they are looking at the barcode.
-    teaser: `${bingeDays.length} double-feature days, ${peak[1].length} films at peak`,
+    teaser: `${bingeDays.length} double-feature ${bingeDays.length === 1 ? "day" : "days"}, ${peak[1].length} watches at peak`,
     chip: "Double features",
     selection,
     notes: {
       spiral:
-        "Every highlighted dot shares its date with at least one other film. Stacked pairs and towers are single sittings." +
+        "Each highlighted day has at least two watches." +
         (peakLeg
-          ? ` The planes are days spent in the air, which is where a good few of these clusters come from: the peak day was ${LEG_PROSE[peakLeg]}.`
+          ? ` The peak day included ${LEG_PROSE[peakLeg]}.`
           : ""),
-      stripes: "Binge days land as back-to-back stripes with no gap: the barcode's densest clusters.",
+      stripes: "The color shows how many watches I logged on the same day.",
     },
   };
 }
@@ -575,7 +505,7 @@ function computeCollections(films: Film[], watches: EnrichedWatch[]): StoryResul
   // carries what the headline doesn't: the densest week-long run.
   const runNote =
     run.count >= 3
-      ? `The densest run is ${run.count} ${run.name.replace(/ Collection$/, "")} films in the week of ${prettyDate(run.start)}.`
+      ? `The densest run has ${run.count} watches from ${run.name.replace(/ Collection$/, "")} between ${prettyDate(run.start)} and ${prettyDate(run.end)}.`
       : "";
 
   // Share of returned-to films that belong to any collection, for the rewatch note.
@@ -600,41 +530,13 @@ function computeCollections(films: Film[], watches: EnrichedWatch[]): StoryResul
     notes: {
       ...(runNote ? { franchise: runNote } : {}),
       spiral: "Highlighted dots are franchise entries, meaning collections where I've watched two or more films.",
-      rewatch: `${rewatchPct}% of the films I've returned to belong to a franchise.`,
+      ...(rewatched.length >= 5
+        ? { rewatch: `${rewatchPct}% of the films I've returned to belong to a franchise.` }
+        : {}),
     },
   };
 }
 
-/**
- * The stats story: eight statistical charts in place of the eight narrative
- * ones, rather than alongside them.
- *
- * The finding it is built around is a NULL result, deliberately. Month, weekday
- * and genre all fail to predict my rating, while the amount I watch swings by a
- * factor of three. Stated once, up front, that reads as a finding; left as three
- * separate captions each saying a test failed, it read as three failures.
- *
- * The ANOVAs still run, but nothing prints an F or a p any more. They GATE the
- * claim instead: the "nothing moves my rating" line is only shown when all three
- * tests actually come back null, so the sentence cannot outlive the data that
- * justified it.
- *
- * The headline pairs the two halves directly, and both numbers are measured
- * here rather than written down, so it cannot drift from the charts under it.
- */
-/**
- * The heart and the four favorites, as one story.
- *
- * They belong together because they are the same question at two resolutions.
- * `liked` is the only column that measures affection rather than judgment, and it
- * turns out to agree with the rating everywhere except one narrow band. The four
- * favorites are the extreme case of that same gap: they are the films affection
- * singles out, and NOTHING in the data reproduces the list.
- *
- * Every figure is measured off the watches passed in, never quoted, because this
- * story leaves the rail live and recomputes on every filter change. A hardcoded
- * "46%" would be a sentence about films the reader has just filtered away.
- */
 function computeHeart(films: Film[], watches: EnrichedWatch[]): StoryResult {
   const overall = likedRate(watches);
   if (overall.n === 0) {
@@ -647,18 +549,13 @@ function computeHeart(films: Film[], watches: EnrichedWatch[]): StoryResult {
   const band = likedRate(crossoverWatches(watches));
   const pct = (r: Rate) => Math.round(r.rate * 100);
 
-  const headline =
-    band.n > 0
-      ? `Above ${CROSSOVER_STARS[1]}★ the heart is close to automatic and below ` +
-        `${CROSSOVER_STARS[0]}★ it is almost never given; across the ${band.n} watches ` +
-        `in between it is ${pct(band)}%`
-      : `${pct(overall)}% of the ${overall.n} watches in view got the heart`;
+  const headline = band.n >= 5
+    ? `I hearted ${pct(band)}% of ${band.n} watches rated ${CROSSOVER_STARS[0]}★ to ${CROSSOVER_STARS[1]}★`
+    : `${overall.liked} of ${overall.n} watches with known likes got a heart`;
 
   return {
     headline,
-    // The band rate and its two edges, which is the whole finding; the headline
-    // spends most of its length saying what happens OUTSIDE the band.
-    ...(band.n > 0
+    ...(band.n >= 5
       ? {
           teaser: `${pct(band)}% hearted between ${CROSSOVER_STARS[0]}★ and ${CROSSOVER_STARS[1]}★`,
         }
@@ -671,51 +568,21 @@ function computeHeart(films: Film[], watches: EnrichedWatch[]): StoryResult {
       favposters:
         "My four favorites, in order.",
       heartpredictors:
-        "No significant deviation in ratings.",
+        "The groups include all ratings with a recorded heart status.",
     },
   };
 }
 
-function computeStats(films: Film[], watches: EnrichedWatch[]): StoryResult {
-  const counts = Array(12).fill(0) as number[];
-  const sums = Array(12).fill(0) as number[];
-  const rated = Array(12).fill(0) as number[];
-  const byMonth: number[][] = Array.from({ length: 12 }, () => []);
-  const byDow: number[][] = Array.from({ length: 7 }, () => []);
-  for (const w of watches) {
-    const { month, dow } = chicagoParts(w.date);
-    counts[month] += 1;
-    if (w.rating != null) {
-      sums[month] += w.rating;
-      rated[month] += 1;
-      byMonth[month].push(w.rating);
-      byDow[dow].push(w.rating);
-    }
-  }
-  const seen = counts.map((n, m) => ({ m, n })).filter((e) => e.n > 0);
-  if (seen.length < 2) {
-    return { headline: "Not enough months logged to compare", chip: "Deep dive" };
-  }
-  const busiest = seen.reduce((a, b) => (b.n > a.n ? b : a));
-  const quietest = seen.reduce((a, b) => (b.n < a.n ? b : a));
-  const avg = (m: number) => (rated[m] ? sums[m] / rated[m] : null);
-  const hi = avg(busiest.m);
-  const lo = avg(quietest.m);
-  const ratio = busiest.n / quietest.n;
-  const gap = hi != null && lo != null ? Math.abs(hi - lo) : null;
+export function ratingBand(watches: EnrichedWatch[]) {
+  const rated = watches.flatMap((w) => w.rating == null ? [] : [w.rating]);
+  if (rated.length < 10) return null;
+  const mid = rated.filter((r) => r >= 60 && r <= 80).length;
+  return `${Math.round(100 * mid / rated.length)}% of ${rated.length} ratings fall between 60 and 80`;
+}
 
-  // One rating per FILM per genre, so a rewatched film cannot vote twice.
-  const ratingsByFilm = new Map<number, { g: GenreKey; rs: number[] }>();
-  for (const w of watches) {
-    if (w.rating == null) continue;
-    const e = ratingsByFilm.get(w.tmdb_id) ?? { g: primaryGenre(w.film), rs: [] };
-    e.rs.push(w.rating);
-    ratingsByFilm.set(w.tmdb_id, e);
-  }
-  const perGenre = new Map<GenreKey, number[]>();
-  for (const { g, rs } of ratingsByFilm.values()) {
-    perGenre.set(g, [...(perGenre.get(g) ?? []), mean(rs)]);
-  }
+function computeStats(_films: Film[], watches: EnrichedWatch[]): StoryResult {
+  const headline = ratingBand(watches);
+  if (!headline) return { headline: "Too few ratings to summarize" };
 
   // The two heaviest years, for the velocity note. Measured, so it follows the
   // filter instead of asserting 2020 and 2021 about a set that may not contain
@@ -753,109 +620,19 @@ function computeStats(films: Film[], watches: EnrichedWatch[]): StoryResult {
       ? `I rate rewatches ${(mean(rewatchRatings) / 20).toFixed(1)}★ and first watches ${(mean(firstRatings) / 20).toFixed(1)}★.`
       : null;
 
-  // A missing test counts as null: too few groups to find an effect is not
-  // evidence of one.
-  const isNull = (a: ReturnType<typeof anova>) => a == null || a.p >= ALPHA;
-  const nothingPredicts =
-    isNull(anova(byMonth)) && isNull(anova(byDow)) && isNull(anova([...perGenre.values()]));
-
-  // The rating gap between those two months is deliberately NOT in the
-  // headline. It is a non-finding by construction (the whole story is that the
-  // rating does not move), so it belongs on the pace chart's hover, where a
-  // reader who wonders can check it, rather than in the one line everybody
-  // reads. `gap` still gates the phrasing below.
-  const headline =
-    gap == null
-      ? `${MONTHS[busiest.m]} outdraws ${MONTHS[quietest.m]} ${busiest.n} to ${quietest.n}`
-      : `I watch ${ratio.toFixed(1)}x more in ${MONTHS[busiest.m]} than ${MONTHS[quietest.m]}`;
-
   return {
     headline,
-    // Tracks the same branch as the headline, off the same locals, so the chip
-    // never quotes a ratio the headline decided it could not state.
-    teaser:
-      gap == null
-        ? `${MONTHS[busiest.m]} outdraws ${MONTHS[quietest.m]}`
-        : `${ratio.toFixed(1)}x more in ${MONTHS[busiest.m]}`,
     chip: "The shape of it",
-    ...(nothingPredicts
-      ? { subtext: "What changes is how much I watch, not what I think of it." }
-      : {}),
-    // Two notes, both MEASURED from the filtered set rather than written down,
-    // so they describe whatever the reader is looking at. A note earns its
-    // place only by saying something neither the chart nor its blurb already
-    // says, and that a reader could not get by looking.
     notes: {
-      ...(peakYears.length === 2
-        ? {
-            velocity: `The peak years are ${peakYears[0]} and ${peakYears[1]}. Nothing since has come close.`,
-          }
+      ...(perYear.size > 2
+        ? { velocity: `The two years with the most watches in view are ${peakYears.join(" and ")}.` }
         : {}),
       ...(rewatchNote ? { rewatched: rewatchNote } : {}),
     },
   };
 }
 
-/**
- * The watchlist story: five breakdowns of films that have not been watched.
- *
- * Every other story reads the diary. This one reads the OTHER list, so it takes
- * neither `films` nor `watches` — a watchlist film has no rating, no date and no
- * heart, and the charts in every other set have nothing to draw for it.
- *
- * The headline counts what is genuinely waiting rather than the list length.
- * Letterboxd leaves a film on the watchlist after it is logged and the reader
- * clears them only sometimes, so a handful have already been seen; calling all
- * 136 "waiting" would be wrong by exactly that many. The gap goes in the subtext
- * rather than being hidden, because a reader who counts the bars will find it.
- */
-function computeWatchlist(
-  _films: Film[],
-  _watches: EnrichedWatch[],
-  watchlist: WatchlistFilm[] = [],
-): StoryResult {
-  if (watchlist.length === 0) {
-    return { headline: "No watchlist data", chip: "Watchlist" };
-  }
-
-  const { total, watched, preMillenniumShare } = watchlistSummary(watchlist);
-  const topGenre = genreBars(watchlist, 1)[0];
-  const pct = Math.round(100 * preMillenniumShare);
-
-  // Both numbers are measured here rather than written down, so the line cannot
-  // drift from the charts underneath it.
-  const headline = `${total} films on the list, ${pct}% of them from before ${PRE_MILLENNIUM}`;
-
-  return {
-    headline,
-    teaser: `${pct}% of the ${total} films predate ${PRE_MILLENNIUM}`,
-    chip: "Watchlist",
-    ...(watched > 0
-      ? {
-          subtext: ``,
-        }
-      : {}),
-    notes: {
-      // A SHARE, not the raw count: the bar already carries the count, so
-      // repeating it says the same number twice, while the share against the
-      // list is the part the chart cannot show — genres overlap, so the bars
-      // do not sum to anything a reader could divide by.
-      ...(topGenre
-        ? {
-            wlgenres: `${topGenre.label} makes up ${Math.round(
-              (100 * topGenre.count) / watchlist.length,
-            )}% of the watchlist.`,
-          }
-        : {}),
-      wlorigin:
-        "",
-    },
-  };
-}
-
 export const STORIES: StoryConfig[] = [
-  // Chip order is this array's order, most inviting first. `stats` is the landing
-  // story and is filtered out of the strip, so it sits last.
   {
     id: "heart",
     label: "Favs and likes",
@@ -893,14 +670,14 @@ export const STORIES: StoryConfig[] = [
   },
   {
     id: "runtime",
-    label: "The longer, the better",
+    label: "Runtime and ratings",
     focus: { primary: "spiral", emphasize: ["spiral", "contrarian"], dim: [] },
     hide: ["pairing"],
     compute: computeRuntime,
   },
   {
     id: "getting-pickier",
-    label: "Getting pickier",
+    label: "Pace and ratings",
     focus: { primary: "spiral", emphasize: ["spiral", "stripes", "rolling"], dim: [] },
     compute: computePickier,
   },
@@ -925,49 +702,19 @@ export const STORIES: StoryConfig[] = [
     label: "The shape of it",
     // `dim` is empty by design. The narrative charts are ABSENT while this story
     // runs, not faded, so there is nothing left on screen to dim.
-    focus: { primary: "monthly", emphasize: ["monthly", "velocity", "genrebox"], dim: [] },
+    focus: { primary: "ratings", emphasize: ["ratings", "velocity", "genrebox"], dim: [] },
     chartSet: "landing",
     compute: computeStats,
     dismissOnFilter: false,
     scrollToPrimary: false,
     recomputeOnFilter: true,
   },
-  {
-    id: "watchlist",
-    label: "Watchlist",
-    // `dim` is empty for the same reason the landing story's is: the other
-    // charts are ABSENT here, not faded.
-    focus: { primary: "wlbarcode", emphasize: ["wlbarcode", "wlgenres"], dim: [] },
-    chartSet: "watchlist",
-    compute: computeWatchlist,
-    // The three flags a non-narrative chart set wants, for the reasons on each:
-    // the rail stays live, the whole page is this story's first chart, and the
-    // headline has to follow the rail or it keeps claiming all 136 films over
-    // charts showing the 19 that survived a filter.
-    dismissOnFilter: false,
-    scrollToPrimary: false,
-    recomputeOnFilter: true,
-  },
 ];
 
-/**
- * The chart set an active story asks for, or "narrative" when none is active.
- *
- * The single place that answers the question, so a new set never needs a second
- * branch at a render site to be added.
- */
 export function chartSetFor(activeStory: string | null): ChartSet {
-  if (!activeStory) return LANDING_STORY?.chartSet ?? "landing";
+  if (!activeStory) return "landing";
   return STORIES.find((s) => s.id === activeStory)?.chartSet ?? "narrative";
 }
-
-/**
- * The story that renders with nothing selected. There is exactly one.
- *
- * Held as a lookup rather than an id constant so removing the `landing` flag is
- * enough to turn it back into an ordinary story.
- */
-export const LANDING_STORY: StoryConfig | undefined = STORIES.find((s) => s.id === "stats");
 
 /** The charts an active story suppresses entirely. */
 export function hiddenCharts(activeStory: string | null): ChartId[] {
@@ -1010,7 +757,7 @@ export const TEASER_MAX = 48;
 export function storyTeaser(id: string, result?: StoryResult): string | undefined {
   const story = STORIES.find((s) => s.id === id);
   if (!story) return undefined;
-  const r = result ?? story.compute([], [], []);
+  const r = result ?? story.compute([], []);
   return r.teaser ?? r.headline;
 }
 
@@ -1018,10 +765,9 @@ export function storyTeaser(id: string, result?: StoryResult): string | undefine
 export function computeStoryHeadlines(
   films: Film[],
   watches: EnrichedWatch[],
-  watchlist: WatchlistFilm[] = [],
 ): { id: string; label: string; headline: string; chip: string; teaser?: string }[] {
-  return STORIES.filter((s) => !s.landing).map((s) => {
-    const r = s.compute(films, watches, watchlist);
+  return STORIES.map((s) => {
+    const r = s.compute(films, watches);
     return {
       id: s.id,
       label: s.label,

@@ -82,14 +82,12 @@ describe("the travel prototypes agree with each other", () => {
    * does not hold, so each has to say the gap is noise IN WORDS and not only in
    * marks.
    */
-  it("says out loud that the rating does not move", () => {
+  it("reports when the interval includes zero without claiming equality", () => {
     expect(stats.ratingGapIsNoise).toBe(true);
     for (const [name, P] of PANELS) {
       const text = textOf(P);
-      expect(
-        /does not move|Unchanged|not change/.test(text),
-        `${name} must state the null result rather than imply a difference`,
-      ).toBe(true);
+      expect(text, name).toContain("includes zero");
+      expect(text, name).not.toMatch(/unchanged/i);
       // The identical medians are the plainest evidence, so every panel carries
       // them even when it does not carry the means.
       expect(text, `${name} medians`).toMatch(/median/i);

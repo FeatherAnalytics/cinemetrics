@@ -4,9 +4,7 @@ import { useExplorer } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 import type { ChartId } from "@/lib/stories";
 
-// Inline story note for one secondary chart, styled to match StoryAnnotation
-// (which carries the primary chart's note). Sits between the blurb and the
-// chart at every breakpoint, so the chart keeps its full width.
+// StoryAnnotation includes the primary chart’s note with its headline.
 export function StoryChartNote({ target }: { target: ChartId }) {
   const { storyResult, storyFocus } = useExplorer();
   const { tokens } = useTheme();

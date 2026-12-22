@@ -57,29 +57,17 @@ describe("dayOfYearFixed", () => {
 });
 
 describe("calendarDaysPerMonth", () => {
-  it("counts WHOLE months, not the days actually observed", () => {
-    // Jan 30 to Feb 2 touches two months, so both count in full.
-    const m = calendarDaysPerMonth(["2021-01-30", "2021-02-02"]);
-    expect(m[0]).toBe(31);
-    expect(m[1]).toBe(28);
-    expect(m[2]).toBe(0);
+  it("clips partial months to the first and last logged day, inclusive", () => {
+    const m = calendarDaysPerMonth(["2021-02-02", "2021-01-30"]);
+    expect(m.slice(0, 3)).toEqual([2, 2, 0]);
   });
 
-  it("gives February 29 days in a leap year", () => {
-    expect(calendarDaysPerMonth(["2020-02-10", "2020-02-11"])[1]).toBe(29);
-  });
-
-  it("sums each month across every year it appears in", () => {
-    // Jan 2020 (31, leap year irrelevant) + Jan 2021 (31) = 62.
-    const m = calendarDaysPerMonth(["2020-01-05", "2021-01-05"]);
-    expect(m[0]).toBe(62);
-    // Every intervening month is counted once.
-    expect(m[5]).toBe(30);
-  });
-
-  it("does not shorten a partial first month", () => {
-    // The log starting on the 30th must not make January an 2-day month.
-    expect(calendarDaysPerMonth(["2021-01-30", "2021-01-31"])[0]).toBe(31);
+  it("includes unwatched days and entire quiet months in the selected years", () => {
+    const log = ["2019-01-14", "2025-04-05", "2026-03-07"];
+    expect(calendarDaysPerMonth(log, [2025, 2025])).toEqual([
+      31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+    ]);
+    expect(calendarDaysPerMonth(log, [2024, 2026]).slice(0, 4)).toEqual([93, 85, 69, 60]);
   });
 
   it("returns zeros for no dates", () => {
@@ -128,13 +116,10 @@ describe("ticksEvery / ceilTo", () => {
 });
 
 describe("paceLabel", () => {
-  it("inverts a rate into days between films", () => {
-    expect(paceLabel(0.5)).toBe("2.0");
-    expect(paceLabel(0.25)).toBe("4.0");
-  });
-
-  it("renders a zero rate as a dash rather than infinity", () => {
-    expect(paceLabel(0)).toBe("-");
+  it("labels a higher rate with a higher value", () => {
+    expect(paceLabel(0.5)).toBe("0.5");
+    expect(paceLabel(2)).toBe("2.0");
+    expect(paceLabel(0)).toBe("0.0");
   });
 });
 

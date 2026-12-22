@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useDeferredValue,
   useEffect,
@@ -19,7 +20,6 @@ import { watchKey } from "./brush";
 import { filmHearts } from "./likedChart";
 import {
   STORIES,
-  LANDING_STORY,
   chartSetFor,
   computeStoryHeadlines,
   type StoryResult,
@@ -87,9 +87,6 @@ export function filterWatches(
       const v = f?.imdb_votes;
       if (v == null || v < filters.votesRange[0] || v > filters.votesRange[1]) return false;
     }
-    // Canonicalised on both sides: the tag comes from a TMDB-spelled watchlist
-    // bar, the film's genres from OMDb, and "Science Fiction" would otherwise
-    // match none of the 68 films OMDb calls "Sci-Fi".
     if (
       filters.genreTag &&
       !(f?.genres ?? []).map(canonicalGenre).includes(canonicalGenre(filters.genreTag))
@@ -97,63 +94,6 @@ export function filterWatches(
       return false;
     if (filters.keyword && !(f?.keywords ?? []).includes(filters.keyword)) return false;
     if (filters.selection && !filters.selection.has(watchKey(w))) return false;
-    return true;
-  });
-}
-
-/**
- * The subset of `Filters` that means anything for a film nobody has watched.
- *
- * A watchlist film has no watch date, no rating, no rewatch state and no heart,
- * so `yearRange`, `ratingRange`, `rewatch` and `selection` have nothing to test
- * against. They are not merely skipped here — this list drives the RAIL too, so
- * the controls that set them are never shown while the watchlist story is
- * active. Silently ignoring a visible control would be worse than hiding it: the
- * reader would drag the rating slider and watch nothing happen.
- *
- * `rated` and `franchise` are absent for a duller reason: dim_watchlist exports
- * neither, so filtering on them would empty every chart.
- */
-export const WATCHLIST_FILTERS = [
-  "genres",
-  "releaseYearRange",
-  "runtimeRange",
-  "language",
-  "country",
-  "votesRange",
-  "genreTag",
-  "keyword",
-] as const satisfies readonly (keyof Filters)[];
-
-/** Pure filtering logic for the watchlist, extracted for testability. */
-export function filterWatchlist(
-  all: WatchlistFilm[],
-  filters: Filters,
-): WatchlistFilm[] {
-  return all.filter((f) => {
-    if (filters.genres.size > 0 && !filters.genres.has(primaryGenre(f))) return false;
-    if (filters.releaseYearRange) {
-      const y = f.year;
-      if (y == null || y < filters.releaseYearRange[0] || y > filters.releaseYearRange[1])
-        return false;
-    }
-    if (filters.runtimeRange) {
-      const rt = f.runtime;
-      if (rt == null || rt < filters.runtimeRange[0] || rt > filters.runtimeRange[1])
-        return false;
-    }
-    if (filters.language && f.language !== filters.language) return false;
-    if (filters.country && !f.production_countries.includes(filters.country)) return false;
-    if (filters.votesRange) {
-      const v = f.imdb_votes;
-      if (v == null || v < filters.votesRange[0] || v > filters.votesRange[1]) return false;
-    }
-    if (
-      filters.genreTag &&
-      !f.genres.map(canonicalGenre).includes(canonicalGenre(filters.genreTag))
-    )
-      return false;
-    if (filters.keyword && !f.keywords.includes(filters.keyword)) return false;
     return true;
   });
 }
@@ -182,18 +122,9 @@ export type Filters = {
    * 10k on the same field.
    *
    * Drops films with no vote count while active, like every other range filter.
-   * That bites hardest on the watchlist, where OMDb coverage is partial.
    */
   votesRange: [number, number] | null;
-  /**
-   * A single TMDB genre NAME, matched against the film's whole genre list.
-   *
-   * Distinct from `genres`, which holds the five tracked GenreKeys and matches
-   * on primaryGenre. That set cannot express Mystery or Science Fiction at all,
-   * so the genre chart — which ranks every TMDB genre — had no way to filter
-   * through it. The two compose: `genres` narrows by the colour scale, this
-   * narrows by the exact tag.
-   */
+  // Shared links can filter by any tag, even a secondary genre.
   genreTag: string | null;
   /** A single TMDB keyword, matched against the film's keyword list. */
   keyword: string | null;
@@ -240,8 +171,6 @@ type ExplorerValue = {
   filtered: EnrichedWatch[];
   /** Every film on the watchlist, unfiltered. */
   watchlist: WatchlistFilm[];
-  /** The watchlist under the reduced rail — see WATCHLIST_FILTERS. */
-  filteredWatchlist: WatchlistFilm[];
   yearBounds: [number, number];
   releaseYearBounds: [number, number];
   runtimeBounds: [number, number];
@@ -254,21 +183,12 @@ type ExplorerValue = {
   languageOptions: { code: string; name: string }[];
   ratedOptions: string[];
   franchiseOptions: string[];
-  /**
-   * Rail options measured from the WATCHLIST rather than from watched films.
-   * Kept separate because the two sets genuinely differ — the watchlist reaches
-   * countries and years the viewing history never does (Soviet films, 1917) —
-   * and offering an option that matches nothing reads as a broken filter.
-   */
-  watchlistOptions: {
-    releaseYearBounds: [number, number];
-    runtimeBounds: [number, number];
-    countryOptions: { iso: string; name: string }[];
-    languageOptions: { code: string; name: string }[];
-  };
   filters: Filters;
   selectedId: number | null; // tmdb_id of film clicked in a chart, highlighted everywhere
   activeStory: string | null;
+  viewUrl: () => URL;
+  diveOpen: boolean;
+  setDiveOpen: (open: boolean) => void;
   storyResult: StoryResult | null;
   storyFocus: { primary: ChartId; emphasize: ChartId[]; dim: ChartId[] } | null;
   storyHeadlines: ReturnType<typeof computeStoryHeadlines>;
@@ -289,8 +209,6 @@ type ExplorerValue = {
   setRuntimeRange: (r: [number, number]) => void;
   setRatingRange: (r: [number, number]) => void;
   setVotesRange: (r: [number, number]) => void;
-  setGenreTag: (g: string | null) => void;
-  setKeyword: (k: string | null) => void;
   setRewatch: (r: Filters["rewatch"]) => void;
   setText: (field: TextField, value: string) => void;
   setCountry: (iso: string | null) => void;
@@ -303,6 +221,11 @@ type ExplorerValue = {
 };
 
 const Ctx = createContext<ExplorerValue | null>(null);
+
+function voteBounds(films: Film[]): [number, number] {
+  const votes = films.map((f) => f.imdb_votes).filter((v): v is number => v != null && v > 0);
+  return votes.length ? [Math.min(...votes), Math.max(...votes)] : [1, 1_000_000];
+}
 
 export function ExplorerProvider({
   data,
@@ -343,10 +266,7 @@ export function ExplorerProvider({
       : [0, 300];
     // Vote counts span five orders of magnitude, so the rail slides in log space
     // rather than linear; the bounds here are the raw counts it maps between.
-    const votes = data.films.map((f) => f.imdb_votes).filter((v): v is number => v != null && v > 0);
-    const votesBounds: [number, number] = votes.length
-      ? [Math.min(...votes), Math.max(...votes)]
-      : [1, 1_000_000];
+    const votesBounds = voteBounds(data.films);
 
     // Autocomplete option lists (director/actors are comma-separated -> split).
     const directorOptions = uniqueSorted(
@@ -369,36 +289,11 @@ export function ExplorerProvider({
       ...new Set(data.films.map((f) => f.collection).filter((c): c is string => !!c)),
     ].sort((a, b) => a.localeCompare(b));
 
-    // `watchlist` is optional in the payload so an older cinemetrics.json (or a
-    // fixture that predates the mart) renders the other stories instead of
-    // throwing on a missing key.
-    const watchlist = data.watchlist ?? [];
-    const wlYears = watchlist.map((f) => f.year).filter((y): y is number => y != null);
-    const wlRuntimes = watchlist.map((f) => f.runtime).filter((r): r is number => r != null);
-    const wlIsos = [...new Set(watchlist.flatMap((f) => f.production_countries ?? []))];
-    const watchlistOptions = {
-      releaseYearBounds: (wlYears.length
-        ? [Math.min(...wlYears), Math.max(...wlYears)]
-        : [1900, 2030]) as [number, number],
-      runtimeBounds: (wlRuntimes.length
-        ? [Math.floor(Math.min(...wlRuntimes) / 5) * 5, Math.ceil(Math.max(...wlRuntimes) / 5) * 5]
-        : [0, 300]) as [number, number],
-      countryOptions: wlIsos
-        .map((iso) => ({ iso, name: countryName(iso) }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-      languageOptions: [
-        ...new Set(watchlist.map((f) => f.language).filter((l): l is string => !!l)),
-      ]
-        .map((code) => ({ code, name: languageName(code) }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    };
-
     return {
       films: data.films,
       byId,
       all,
-      watchlist,
-      watchlistOptions,
+      watchlist: data.watchlist ?? [],
       yearBounds: [Math.min(...watchYears), Math.max(...watchYears)] as [number, number],
       releaseYearBounds: [Math.min(...releaseYears), Math.max(...releaseYears)] as [number, number],
       runtimeBounds,
@@ -423,148 +318,121 @@ export function ExplorerProvider({
     () => filterWatches(all, deferredFilters),
     [all, deferredFilters],
   );
-  const filteredWatchlist = useMemo(
-    () => filterWatchlist(derived.watchlist, deferredFilters),
-    [derived.watchlist, deferredFilters],
-  );
 
   // Story headlines are computed once from the full dataset — they are stable
   // invitations, not filtered views.
   const storyHeadlines = useMemo(
-    () => computeStoryHeadlines(derived.films, derived.all, derived.watchlist),
-    [derived.films, derived.all, derived.watchlist],
+    () => computeStoryHeadlines(derived.films, derived.all),
+    [derived.films, derived.all],
   );
 
-  // --- URL sync: hydrate once from the query string, then mirror state back.
-  // Discrete changes (chip toggles, story) push a history entry; continuous
-  // ones (text, range drags) replace the current entry so Back skips them.
-  const hydrated = useRef(false);
+  const [diveOpen, setDiveOpen] = useState(false);
   const pushNeeded = useRef(false);
-  /* eslint-disable react-hooks/set-state-in-effect --
-     one-time hydration from the query string after mount */
-  useEffect(() => {
-    if (hydrated.current) return;
-    hydrated.current = true;
-    const bounds = {
-      yearBounds: derived.yearBounds,
-      releaseYearBounds: derived.releaseYearBounds,
-      runtimeBounds: derived.runtimeBounds,
-    };
-    const parsed = parseUrlState(new URLSearchParams(window.location.search), bounds);
-    const pathStory = window.location.pathname.match(/\/s\/([^/]+)/)?.[1] ?? null;
-    const storyId = parsed.story ?? pathStory ?? initialStory ?? null;
-    if (storyId) {
-      const story = getStoryById(storyId);
-      if (!story) return;
-      const result = story.compute(derived.films, derived.all, derived.watchlist);
-      setActiveStory(storyId);
-      setStoryResult(result);
-      setFilters({ ...EMPTY_FILTERS, ...result.filters, selection: result.selection ?? null });
-    } else if (Object.keys(parsed.filters).length > 0) {
-      setFilters((f) => ({ ...f, ...parsed.filters }));
-    }
-  }, [derived]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  const pending = useRef<(() => void) | null>(null);
+  const editing = useRef<keyof Filters | null>(null);
 
-  useEffect(() => {
-    if (!hydrated.current) return;
-    const t = setTimeout(() => {
-      const qs = encodeUrlState(filters, activeStory, {
-        yearBounds: derived.yearBounds,
-        releaseYearBounds: derived.releaseYearBounds,
-        runtimeBounds: derived.runtimeBounds,
-      });
-      const base = activeStory
-        ? `${window.location.pathname.replace(/\/s\/[^/]+\/?$/, "")}/s/${activeStory}/`.replace(/\/+/g, "/")
-        : window.location.pathname.replace(/\/s\/[^/]+\/?$/, "") || "/";
-      const hash = window.location.hash;
-      const existing = new URLSearchParams(window.location.search);
-      const dive = existing.get("dive");
-      const fullQs = qs || (dive ? `dive=${dive}` : "");
-      const url = fullQs ? `${base}?${fullQs}${hash}` : `${base}${hash}`;
-      if (pushNeeded.current) {
-        pushNeeded.current = false;
-        window.history.pushState(null, "", url);
-      } else {
-        window.history.replaceState(null, "", url);
-      }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [filters, activeStory, derived]);
-
-  useEffect(() => {
-    const onPop = () => {
-      const bounds = {
-        yearBounds: derived.yearBounds,
-        releaseYearBounds: derived.releaseYearBounds,
-        runtimeBounds: derived.runtimeBounds,
-      };
-      const parsed = parseUrlState(new URLSearchParams(window.location.search), bounds);
-      const pathStory = window.location.pathname.match(/\/s\/([^/]+)/)?.[1] ?? null;
-      const storyId = parsed.story ?? pathStory;
-      if (storyId) {
-        const story = getStoryById(storyId);
-        if (story) {
-          const result = story.compute(derived.films, derived.all, derived.watchlist);
-          setActiveStory(storyId);
-          setStoryResult(result);
-          setFilters({ ...EMPTY_FILTERS, ...result.filters, selection: result.selection ?? null });
-        }
-      } else {
-        setActiveStory(null);
-        setStoryResult(null);
-        setFilters({ ...EMPTY_FILTERS, ...parsed.filters });
-      }
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [derived]);
-
-  const setStory = (id: string | null) => {
-    pushNeeded.current = true;
-    if (id == null) {
-      setActiveStory(null);
-      setStoryResult(null);
-      setFilters(EMPTY_FILTERS);
-      setSelectedId(null);
-      return;
-    }
-    const story = getStoryById(id);
-    if (!story) return;
-    const result = story.compute(derived.films, derived.all, derived.watchlist);
-    setActiveStory(id);
-    setStoryResult(result);
-    const newFilters: Filters = {
-      ...EMPTY_FILTERS,
-      ...result.filters,
-      selection: result.selection ?? null,
-    };
-    setFilters(newFilters);
+  const applyStory = useCallback((id: string | null, extra: Partial<Filters> = {}, dive = false) => {
+    const story = id ? getStoryById(id) : null;
+    const result = story?.compute(derived.films, derived.all);
+    setActiveStory(story?.id ?? null);
+    setStoryResult(result ?? null);
+    setFilters({ ...EMPTY_FILTERS, ...result?.filters, ...extra, selection: result?.selection ?? null });
     setSelectedId(null);
+    setDiveOpen(id === "stats" && dive);
+    editing.current = null;
+  }, [derived]);
+
+  useEffect(() => {
+    function restore(event?: PopStateEvent) {
+      pending.current = null;
+      // After a reload, Next can have a different static page behind the same story URL.
+      const page = event?.state?.explorerPage;
+      if (page !== undefined && page !== (initialStory ?? "")) {
+        window.location.reload();
+        return;
+      }
+      const params = new URLSearchParams(window.location.search);
+      const pathStory = window.location.pathname.match(/\/s\/([^/]+)\/?$/)?.[1];
+      const { story, filters } = parseUrlState(params, derived, pathStory);
+      const { films } = derived;
+      const { language, country, keyword, genreTag, rated, franchise } = filters;
+      if (language && !films.some((f) => f.language === language)) delete filters.language;
+      if (country && !films.some((f) => f.production_countries.includes(country))) delete filters.country;
+      if (keyword && !films.some((f) => f.keywords.includes(keyword))) delete filters.keyword;
+      if (genreTag && !films.some((f) => f.genres.map(canonicalGenre).includes(canonicalGenre(genreTag)))) {
+        delete filters.genreTag;
+      }
+      if (rated && !derived.ratedOptions.includes(rated)) delete filters.rated;
+      if (franchise && !derived.franchiseOptions.includes(franchise)) delete filters.franchise;
+      pushNeeded.current = false;
+      applyStory(story, filters, params.get("dive") === "1");
+    }
+    const endDrag = () => { editing.current = null; };
+    restore();
+    window.addEventListener("popstate", restore);
+    window.addEventListener("pointerup", endDrag);
+    return () => {
+      window.removeEventListener("popstate", restore);
+      window.removeEventListener("pointerup", endDrag);
+    };
+  }, [applyStory, derived, initialStory]);
+
+  const viewUrl = useCallback(() => {
+    const url = new URL(window.location.href);
+    const base = url.pathname.replace(/\/s\/[^/]+\/?$/, "").replace(/\/?$/, "/");
+    url.pathname = activeStory ? `${base}s/${activeStory}/` : base;
+    url.search = encodeUrlState(filters, activeStory, derived);
+    if (activeStory === "stats" && diveOpen) url.searchParams.set("dive", "1");
+    return url;
+  }, [filters, activeStory, derived, diveOpen]);
+
+  useEffect(() => {
+    // Only the prerender uses the shared defaults. Even a reset creates fresh filters.
+    if (filters === EMPTY_FILTERS) return;
+    const url = viewUrl();
+    const push = pushNeeded.current;
+    pushNeeded.current = false;
+    if (push) url.hash = "";
+    if (url.href === window.location.href) return;
+    const write = () => {
+      pending.current = null;
+      const state = { explorerPage: initialStory ?? "" };
+      try {
+        if (push) window.history.pushState(state, "", url);
+        else window.history.replaceState(state, "", url);
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === "SecurityError")) throw error;
+        console.warn("The browser blocked a history update.", error);
+      }
+    };
+    // Push once for Back, then stay below browser history limits while editing.
+    if (push || !editing.current) return write();
+    pending.current = write;
+    const timer = window.setTimeout(() => pending.current?.(), 250);
+    return () => {
+      window.clearTimeout(timer);
+      pending.current = null;
+    };
+  }, [filters, viewUrl, initialStory]);
+
+  const beginEdit = (field?: keyof Filters) => {
+    pushNeeded.current = !field || editing.current !== field;
+    // Finish the previous entry before pushing another one.
+    if (pushNeeded.current) pending.current?.();
+    editing.current = field ?? null;
   };
 
-  /**
-   * The annotation a story is currently showing.
-   *
-   * Most stories compute once, when activated, and `storyResult` holds that.
-   * A story with `recomputeOnFilter` instead recomputes against the filtered
-   * watches, so a headline like "3.4x more in October than November" is a
-   * statement about what the reader is actually looking at rather than about
-   * the whole library. `computeStoryHeadlines` is untouched by this: the chips
-   * stay stable invitations computed from everything.
-   *
-   * With NO story selected this falls through to the landing story, which is how
-   * the landing page keeps a headline without pretending to be a story the reader
-   * chose. It always recomputes, because the rail is live there.
-   */
-  const activeResult = useMemo(() => {
-    if (!activeStory) {
-      return LANDING_STORY ? LANDING_STORY.compute(derived.films, filtered) : null;
-    }
-    const cfg = getStoryById(activeStory);
-    if (!cfg?.recomputeOnFilter) return storyResult;
-    return cfg.compute(derived.films, filtered, filteredWatchlist);
-  }, [activeStory, storyResult, derived.films, filtered, filteredWatchlist]);
+  const setStory = (id: string | null) => {
+    beginEdit();
+    applyStory(id);
+  };
+
+  const story = activeStory ? getStoryById(activeStory) : null;
+  // Heart and Stats follow the filters. Narrative stories keep their original selection.
+  const activeResult = useMemo(
+    () => story?.recomputeOnFilter ? story.compute(derived.films, filtered) : storyResult,
+    [story, storyResult, derived.films, filtered],
+  );
 
   /**
    * Filtering by hand normally drops out of the active story, because for the
@@ -579,10 +447,20 @@ export function ExplorerProvider({
    * `reset` deliberately does NOT go through here. That is the explicit "clear
    * everything" action and it should clear the story too.
    */
-  const exitStoryOnFilter = () => {
-    if (activeStory && getStoryById(activeStory)?.dismissOnFilter === false) return;
+  const exitStoryOnFilter = (field?: keyof Filters) => {
+    beginEdit(field);
+    if (story?.dismissOnFilter === false) return;
     setActiveStory(null);
     setStoryResult(null);
+  };
+
+  const setRange = (
+    field: "yearRange" | "releaseYearRange" | "runtimeRange" | "ratingRange" | "votesRange",
+    range: [number, number],
+    [lo, hi]: [number, number],
+  ) => {
+    exitStoryOnFilter(field);
+    setFilters((f) => ({ ...f, [field]: range[0] === lo && range[1] === hi ? null : range }));
   };
 
   // The context value is memoized so consumers only re-render when state that
@@ -591,12 +469,10 @@ export function ExplorerProvider({
     () => ({
       ...derived,
       filtered,
-      filteredWatchlist,
       filters,
       selectedId,
       toggleGenre: (g) => {
         exitStoryOnFilter();
-        pushNeeded.current = true;
         setFilters((f) => {
           const genres = new Set(f.genres);
           if (genres.has(g)) genres.delete(g);
@@ -604,65 +480,33 @@ export function ExplorerProvider({
           return { ...f, genres };
         });
       },
-      setYearRange: (r) => {
-        exitStoryOnFilter();
-        setFilters((f) => ({ ...f, yearRange: r }));
-      },
-      setReleaseYearRange: (r) => {
-        exitStoryOnFilter();
-        setFilters((f) => ({ ...f, releaseYearRange: r }));
-      },
-      setRuntimeRange: (r) => {
-        exitStoryOnFilter();
-        setFilters((f) => ({ ...f, runtimeRange: r }));
-      },
-      setRatingRange: (r) => {
-        exitStoryOnFilter();
-        setFilters((f) => ({ ...f, ratingRange: r }));
-      },
-      setVotesRange: (r) => {
-        exitStoryOnFilter();
-        setFilters((f) => ({ ...f, votesRange: r }));
-      },
-      // Both toggle: clicking the active bar again clears, the same contract
-      // every other click-to-filter chart here uses.
-      setGenreTag: (g) => {
-        exitStoryOnFilter();
-        pushNeeded.current = true;
-        setFilters((f) => ({ ...f, genreTag: f.genreTag === g ? null : g }));
-      },
-      setKeyword: (k) => {
-        exitStoryOnFilter();
-        pushNeeded.current = true;
-        setFilters((f) => ({ ...f, keyword: f.keyword === k ? null : k }));
-      },
+      setYearRange: (r) => setRange("yearRange", r, derived.yearBounds),
+      setReleaseYearRange: (r) => setRange("releaseYearRange", r, derived.releaseYearBounds),
+      setRuntimeRange: (r) => setRange("runtimeRange", r, derived.runtimeBounds),
+      setRatingRange: (r) => setRange("ratingRange", r, [0, 100]),
+      setVotesRange: (r) => setRange("votesRange", r, derived.votesBounds),
       setRewatch: (r) => {
         exitStoryOnFilter();
-        pushNeeded.current = true;
         setFilters((f) => ({ ...f, rewatch: r }));
       },
       setText: (field, value) => {
-        exitStoryOnFilter();
+        exitStoryOnFilter(field);
         setFilters((f) => ({ ...f, [field]: value }));
       },
       setCountry: (iso) => {
         exitStoryOnFilter();
-        pushNeeded.current = true;
         setFilters((f) => ({ ...f, country: f.country === iso ? null : iso }));
       },
       setLanguage: (code) => {
         exitStoryOnFilter();
-        pushNeeded.current = true;
         setFilters((f) => ({ ...f, language: f.language === code ? null : code }));
       },
       setRated: (rated) => {
         exitStoryOnFilter();
-        pushNeeded.current = true;
         setFilters((f) => ({ ...f, rated: f.rated === rated ? null : rated }));
       },
       setFranchise: (name) => {
         exitStoryOnFilter();
-        pushNeeded.current = true;
         setFilters((f) => ({ ...f, franchise: f.franchise === name ? null : name }));
       },
       setSelected: (id) => setSelectedId((cur) => (cur === id ? null : id)),
@@ -670,31 +514,25 @@ export function ExplorerProvider({
         exitStoryOnFilter();
         setFilters((f) => ({ ...f, selection: keys && keys.size > 0 ? keys : null }));
       },
-      reset: () => {
-        // Not exitStoryOnFilter: reset is the explicit "clear everything"
-        // action, so it clears the story even when the story opted out of
-        // being dismissed by filtering.
-        setActiveStory(null);
-        setStoryResult(null);
-        setFilters(EMPTY_FILTERS);
-        setSelectedId(null);
+      reset: () => setStory(null),
+      viewUrl,
+      diveOpen,
+      setDiveOpen: (open) => {
+        if (open === diveOpen) return;
+        beginEdit();
+        setDiveOpen(open);
       },
       activeStory,
       storyResult: activeResult,
-      // The landing page focuses too: its primary chart is where the annotation
-      // renders. `dim` is empty on it, so nothing is faded by having no story.
-      storyFocus:
-        (activeStory ? getStoryById(activeStory)?.focus : LANDING_STORY?.focus) ?? null,
+      storyFocus: story?.focus ?? null,
       storyHeadlines,
       heartLens: chartSetFor(activeStory) === "heart",
       setStory,
       rollingDimension: activeResult?.rollingDimension ?? null,
     }),
-    // setStory and exitStoryOnFilter are recreated each render but only read
-    // `derived` and `activeStory`, both already dependencies, so the closures
-    // here are never stale and both are safe to leave out.
+    // The edit handlers are recreated each render, but their inputs are listed below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [derived, filtered, filteredWatchlist, filters, selectedId, activeStory, activeResult, storyHeadlines],
+    [derived, filtered, filters, selectedId, activeStory, story, activeResult, storyHeadlines, diveOpen, viewUrl],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

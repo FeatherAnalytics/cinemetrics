@@ -429,7 +429,9 @@ describe("what the section is required to print", () => {
     // shading would hand the reader the causal story the section refuses.
     const [, , span, after] = stats.neighbors;
     const text = textOf();
-    expect(text).toContain("the steepest decline in the log comes after it closes");
+    expect(after.perWeek).toBeLessThan(span.perWeek);
+    expect(text).toContain("Viewing slowed after school");
+    expect(text).not.toContain("steepest decline in the log");
     expect(text).toContain(`${fmt1(after.perWeek)} watches a week`);
     expect(text).toContain(`against ${fmt1(span.perWeek)} inside`);
     // One unit for this quantity across the whole page. A converted figure under

@@ -65,17 +65,9 @@ export function quantile(sorted: number[], q: number): number {
   return lo === hi ? sorted[lo] : sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
 }
 
-/**
- * A rate rendered as its reciprocal: days between films.
- *
- * Only the LABEL inverts. Bar height stays the rate, so taller still means more
- * watching. Plotting days-per-film as the height would flip that, and an
- * inverted axis fighting the reader's intuition is what sank the "one film every
- * N days" prototype.
- */
-export function paceLabel(v: number): string {
-  if (v <= 0) return "-";
-  return (1 / v).toFixed(1);
+// Use the same unit for the bar height and its label.
+export function paceLabel(watchesPer30Days: number): string {
+  return watchesPer30Days.toFixed(1);
 }
 
 /* ------------------------------------------------------- shared vocabulary */
@@ -143,35 +135,20 @@ export function dayOfYearFixed(month: number, day: number): number {
   return LEAP_OFFSETS[month] + day - 1;
 }
 
-/**
- * Calendar days per month across the observed span: 31 for a January that
- * appears at all, not the number of its days that happened to be watched.
- *
- * This is the divisor for the monthly pace chart. The alternative, counting only
- * observed days, treats a part-month as a short month and inflates its rate: the
- * first January contributes 18 days and the current month contributes however
- * far through it we are, so both read as busier than they were. Whole calendar
- * months keep the denominator a property of the CALENDAR rather than of when the
- * log happens to start and stop.
- *
- * Leap years are handled by asking the calendar for February's length in each
- * year rather than assuming 28.
- */
-export function calendarDaysPerMonth(dates: string[]): number[] {
+// Only the watched-year filter can shorten the log's observation window.
+export function calendarDaysPerMonth(
+  dates: string[],
+  years: [number, number] | null = null,
+): number[] {
   const out = Array(12).fill(0) as number[];
   if (!dates.length) return out;
   const sorted = [...dates].sort();
-  const first = sorted[0];
-  const last = sorted[sorted.length - 1];
-  const cur = new Date(first.slice(0, 7) + "-01T00:00:00Z");
-  const end = last.slice(0, 7);
-  for (let guard = 0; guard < 2000; guard++) {
-    const key = cur.toISOString().slice(0, 7);
-    const m = cur.getUTCMonth();
-    // Day 0 of the next month is the last day of this one.
-    out[m] += new Date(Date.UTC(cur.getUTCFullYear(), m + 1, 0)).getUTCDate();
-    if (key >= end) break;
-    cur.setUTCMonth(m + 1);
+  const start = new Date(sorted[0]).getTime();
+  const end = new Date(sorted[sorted.length - 1]).getTime();
+  const first = years ? Math.max(start, Date.UTC(years[0], 0, 1)) : start;
+  const last = years ? Math.min(end, Date.UTC(years[1], 11, 31)) : end;
+  for (let day = first; day <= last; day += 86_400_000) {
+    out[new Date(day).getUTCMonth()]++;
   }
   return out;
 }

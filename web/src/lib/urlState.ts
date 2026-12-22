@@ -1,3 +1,4 @@
+import { STORIES } from "./stories";
 import type { Filters } from "./store";
 import type { GenreKey } from "./palette";
 import { GENRE_KEYS } from "./palette";
@@ -14,10 +15,20 @@ export type UrlState = {
 };
 
 type Bounds = {
-  yearBounds: [number, number];
+  votesBounds: [number, number];
   releaseYearBounds: [number, number];
   runtimeBounds: [number, number];
+  yearBounds: [number, number];
 };
+
+const STRING_FILTERS = [
+  "title", "director", "actor", "country", "language", "rated", "franchise", "genreTag", "keyword",
+] as const;
+
+// Narrative stories reconstruct their own filters and brush from the path.
+function ownsFilters(id: string | null) {
+  return id && STORIES.find((s) => s.id === id)?.dismissOnFilter !== false;
+}
 
 // My-rating scale is fixed, not data-derived.
 const RATING_BOUNDS: [number, number] = [0, 100];
@@ -30,7 +41,7 @@ function encodeRange(range: [number, number] | null, bounds: [number, number]): 
 
 function parseRange(raw: string | null, bounds: [number, number]): [number, number] | null {
   if (!raw) return null;
-  const m = /^(\d{1,4})-(\d{1,4})$/.exec(raw);
+  const m = /^(\d{1,10})-(\d{1,10})$/.exec(raw);
   if (!m) return null;
   const lo = Math.max(bounds[0], Number(m[1]));
   const hi = Math.min(bounds[1], Number(m[2]));
@@ -45,22 +56,19 @@ export function encodeUrlState(
   bounds: Bounds,
 ): string {
   const p = new URLSearchParams();
-  // Stories are encoded in the path (/s/<id>), not the query string. The filters
-  // a story sets are implicit, so the QS is empty. Keep ?story= parsing for old links.
-  if (activeStory) return "";
+  if (ownsFilters(activeStory)) return "";
+  for (const key of STRING_FILTERS) {
+    const value = filters[key];
+    if (value) p.set(key, value);
+  }
+  const votes = encodeRange(filters.votesRange, bounds.votesBounds);
+  if (votes) p.set("votes", votes);
   if (filters.genres.size > 0) p.set("genres", [...filters.genres].sort().join(","));
   const watched = encodeRange(filters.yearRange, bounds.yearBounds);
   if (watched) p.set("watched", watched);
   const released = encodeRange(filters.releaseYearRange, bounds.releaseYearBounds);
   if (released) p.set("released", released);
   if (filters.rewatch !== "all") p.set("rewatch", filters.rewatch);
-  if (filters.title) p.set("title", filters.title);
-  if (filters.director) p.set("director", filters.director);
-  if (filters.actor) p.set("actor", filters.actor);
-  if (filters.country) p.set("country", filters.country);
-  if (filters.language) p.set("language", filters.language);
-  if (filters.rated) p.set("rated", filters.rated);
-  if (filters.franchise) p.set("franchise", filters.franchise);
   const runtime = encodeRange(filters.runtimeRange, bounds.runtimeBounds);
   if (runtime) p.set("runtime", runtime);
   const rating = encodeRange(filters.ratingRange, RATING_BOUNDS);
@@ -68,12 +76,18 @@ export function encodeUrlState(
   return p.toString();
 }
 
-/** Parse a query string back into a story id or partial filters. */
-export function parseUrlState(params: URLSearchParams, bounds: Bounds): UrlState {
-  const story = params.get("story");
-  if (story) return { story, filters: {} };
-
+/** Story paths take precedence over legacy ?story= links. */
+export function parseUrlState(params: URLSearchParams, bounds: Bounds, pathStory?: string): UrlState {
+  const id = pathStory ?? params.get("story");
+  const story = STORIES.find((s) => s.id === id)?.id ?? null;
   const filters: Partial<Filters> = {};
+  if (ownsFilters(story)) return { story, filters };
+  for (const key of STRING_FILTERS) {
+    const value = params.get(key);
+    if (value) filters[key] = value;
+  }
+  const votes = parseRange(params.get("votes"), bounds.votesBounds);
+  if (votes) filters.votesRange = votes;
   const genresRaw = params.get("genres");
   if (genresRaw) {
     const valid = genresRaw
@@ -87,23 +101,9 @@ export function parseUrlState(params: URLSearchParams, bounds: Bounds): UrlState
   if (released) filters.releaseYearRange = released;
   const rewatch = params.get("rewatch");
   if (rewatch === "first" || rewatch === "rewatch") filters.rewatch = rewatch;
-  const title = params.get("title");
-  if (title) filters.title = title;
-  const director = params.get("director");
-  if (director) filters.director = director;
-  const actor = params.get("actor");
-  if (actor) filters.actor = actor;
-  const country = params.get("country");
-  if (country) filters.country = country;
-  const language = params.get("language");
-  if (language) filters.language = language;
-  const rated = params.get("rated");
-  if (rated) filters.rated = rated;
-  const franchise = params.get("franchise");
-  if (franchise) filters.franchise = franchise;
   const runtime = parseRange(params.get("runtime"), bounds.runtimeBounds);
   if (runtime) filters.runtimeRange = runtime;
   const rating = parseRange(params.get("rating"), RATING_BOUNDS);
   if (rating) filters.ratingRange = rating;
-  return { story: null, filters };
+  return { story, filters };
 }

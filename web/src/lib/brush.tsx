@@ -71,6 +71,12 @@ export function useDragRect(
     setRect(r);
   };
 
+  const reset = () => {
+    start.current = null;
+    dragging.current = false;
+    update(null);
+  };
+
   const toLocal = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const { w, h } = viewBox();
@@ -111,6 +117,7 @@ export function useDragRect(
           });
         }
       },
+      onPointerCancel: reset,
       onPointerUp: (e: React.PointerEvent<SVGSVGElement>) => {
         const r = rectRef.current;
         const wasDrag = dragging.current;
@@ -119,9 +126,7 @@ export function useDragRect(
         } catch {
           /* not fatal */
         }
-        start.current = null;
-        dragging.current = false;
-        update(null);
+        reset();
         if (wasDrag && r) onCommit(r);
       },
     },

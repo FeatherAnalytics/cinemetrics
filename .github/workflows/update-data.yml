@@ -25,6 +25,9 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
+      - name: Require final-cut for data updates
+        if: github.ref != 'refs/heads/final-cut'
+        run: exit 1
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
@@ -53,6 +56,7 @@ jobs:
           key: raw-${{ github.run_id }}
           restore-keys: raw-
       - name: Run update pipeline
+        id: rss
         run: uv run python scripts/update.py
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
@@ -69,15 +73,14 @@ jobs:
       # Also runs when update.py fails: its writes are atomic and enrichment
       # lands before the log, so the tree is consistent even after an RSS error.
       - name: Fetch candidates
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.rss.outcome != 'skipped' }}
         run: uv run python scripts/fetch_candidates.py
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
       # Reads the candidate seed as well as update.py's output, so it must run
-      # after both. This is the single gate for everything below.
+      # after both succeed.
       - name: Check for changes
-        if: ${{ !cancelled() }}
         id: diff
         run: |
           if git diff --quiet; then
@@ -98,7 +101,7 @@ jobs:
       # other one besides. On a night that did have new watches this repeats
       # what update.py already did, which is a second or so and idempotent.
       - name: Build the models and export
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
+        if: steps.diff.outputs.changed == 'true'
         run: |
           cd transform
           uv run dbt deps --profiles-dir .
@@ -123,7 +126,7 @@ jobs:
       # repair every night.
       - name: Repair any missing or stale poster slices
         id: slices
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
+        if: steps.diff.outputs.changed == 'true'
         run: |
           before=$(sha256sum transform/seeds/poster_slices.csv)
           uv run python scripts/backfill_poster_slices.py --apply
@@ -146,34 +149,30 @@ jobs:
       # Both steps are skipped on the normal path, where the repair finds
       # nothing missing and leaves the seed byte-identical.
       - name: Rebuild the models a repaired slice feeds
-        if: ${{ !cancelled() && steps.slices.outputs.repaired == 'true' }}
+        if: steps.slices.outputs.repaired == 'true'
         run: cd transform && uv run dbt build --profiles-dir . --select poster_slices+
       - name: Re-export web JSON with the repaired slices
-        if: ${{ !cancelled() && steps.slices.outputs.repaired == 'true' }}
+        if: steps.slices.outputs.repaired == 'true'
         run: uv run python scripts/export_web.py
-      # After the build above, so dim_candidate is current when the candidate
-      # count is read.
       - name: Compute story statistics
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
+        if: steps.diff.outputs.changed == 'true'
         run: uv run python scripts/compute_story_stats.py
-      - name: Refresh doc figures
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
-        run: uv run python scripts/update_doc_stats.py
       - name: Train embeddings
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
+        if: steps.diff.outputs.changed == 'true'
         run: uv run python scripts/train_embeddings.py
       - name: Evaluate recommendations
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
+        if: steps.diff.outputs.changed == 'true'
         run: uv run python scripts/eval_recs.py
-      - name: Upload to R2
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
-        run: uv run python scripts/upload_r2.py
-        env:
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      # After the build above, so dim_candidate is current when the candidate
+      # count is read.
+      # The README quotes the evaluation produced by this run.
+      - name: Refresh and check doc figures
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          uv run python scripts/update_doc_stats.py
+          uv run python scripts/update_doc_stats.py --check
       - name: Commit and push
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
+        if: steps.diff.outputs.changed == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -184,21 +183,12 @@ jobs:
           watches=$(git diff --cached --numstat -- transform/seeds/film_log.csv | awk '{print $1+0}')
           cands=$(git diff --cached --numstat -- transform/seeds/candidate_enrichment.csv | awk '{print $1+0}')
           git commit -m "data: ${watches:-0} new watches, ${cands:-0} candidate rows changed"
-          git pull --rebase --autostash origin final-cut
-          git push
-      # Pushes made with the default GITHUB_TOKEN do not trigger on:push
-      # workflows (GitHub suppresses them to prevent recursive runs), which
-      # is why deploy.yml is already dispatched by hand below. CI needs the
-      # same treatment so the nightly's data commit runs ruff, dbt, and
-      # vitest the same morning.
-      - name: Trigger CI
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
-        run: gh workflow run ci.yml --ref final-cut
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Fail on a concurrent push instead of rebasing onto untested inputs.
+          git push origin HEAD:final-cut
+      # A GITHUB_TOKEN push does not trigger the Pages workflow.
       - name: Trigger deploy
-        if: ${{ !cancelled() && steps.diff.outputs.changed == 'true' }}
-        run: gh workflow run deploy.yml
+        if: steps.diff.outputs.changed == 'true'
+        run: gh workflow run deploy.yml --ref final-cut -f refresh_embeddings=true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Save unconditionally: the nights that fail are exactly the ones whose

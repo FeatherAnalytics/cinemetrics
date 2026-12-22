@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { computeMedianRating } from "@/lib/stats";
 import { useExplorer } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 import { ratingsByStarBin, starLabel, STAR_BINS } from "@/lib/likedChart";
@@ -73,7 +74,7 @@ export function RatingDistribution() {
       >
         {shown && hover != null
           ? `${starLabel(STAR_BINS[hover])} · ${((shown.length / total) * 100).toFixed(1)}% of my ratings`
-          : "watches"}
+          : `watches · median rating ${computeMedianRating(lensed)}/100`}
       </div>
       <CategoryBars
         bars={bars}
@@ -82,6 +83,7 @@ export function RatingDistribution() {
         onPick={(i) => pickWatches(groups[i], filters.selection, setSelection)}
         onHover={setHover}
         barLabel="value"
+        showMedian={false}
       />
       <div
         className="mt-1 text-center font-mono text-[10px] uppercase tracking-wider"

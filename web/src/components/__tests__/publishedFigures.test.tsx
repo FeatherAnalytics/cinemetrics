@@ -128,8 +128,6 @@ const REQUIRED: Record<string, string[]> = {
     // function filters on a few lines above.
     "${LONG_MIN}-min+",
     "sub-${SHORT_MAX}s",
-    "before ${PRE_MILLENNIUM}",
-    "predate ${PRE_MILLENNIUM}",
     "${GEM_MIN_RATING} or above",
     "${GEM_MAX_VOTES.toLocaleString()}",
   ],
