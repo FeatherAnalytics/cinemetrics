@@ -97,12 +97,7 @@ export function LabRail({
             note={`${stats.travel.multiFilmDays} of ${stats.travel.days} flying`}
           />
           <Figure
-            /* Looked up and not written down, for the reason the panels branch
-               too: the word has to stop saying "unchanged" if the data stops
-               agreeing. The signed gap is the note rather than the headline,
-               because a skimmer reading "+1.6" alone would take a null result
-               for a finding. */
-            value={stats.ratingGapIsNoise ? "Unchanged" : "Changed"}
+            value={stats.ratingGapIsNoise ? "Inconclusive" : "Gap detected"}
             label="rating gap"
             note={`${signedLabel(stats.ratingDiff)} pts, ${stats.travel.ratingN} watches`}
           />

@@ -58,8 +58,8 @@ export function CountryBars() {
     [all, filters, isLang],
   );
   const agg = useMemo(
-    () => aggregateOrigin(watches, byId, dimension, TOP_N),
-    [watches, byId, dimension],
+    () => aggregateOrigin(watches, byId, dimension, TOP_N, all),
+    [watches, byId, dimension, all],
   );
 
   const label = (key: string) => (isLang ? languageName(key) : countryName(key));

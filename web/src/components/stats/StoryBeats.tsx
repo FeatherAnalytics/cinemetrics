@@ -10,19 +10,19 @@ import { RatingDriversPanel } from "./RatingDriversPanel";
 
 const BEATS = [
   {
-    headline: "I watch in bursts, not habits.",
+    headline: "When do I watch the most?",
     Chart: MonthlyPace,
   },
   {
-    headline: "The pandemic is the shape of this dataset.",
+    headline: "How the years compare",
     Chart: ViewingsToDate,
   },
   {
-    headline: "When I stopped finding films, I started returning to them.",
+    headline: "Viewing pace and repeat watches",
     charts: [ViewingVelocity, MostRewatched],
   },
   {
-    headline: "Small but real.",
+    headline: "How my ratings vary",
     Panel: RatingDriversPanel,
   },
 ] as const;

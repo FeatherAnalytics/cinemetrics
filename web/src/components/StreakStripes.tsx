@@ -62,18 +62,18 @@ export function StreakStripes() {
         ],
       },
       binges: {
-        aria: "One stripe per rated watch in order, colored by how many films I watched that day",
+        aria: "One stripe per rated watch in order, colored by how many watches I logged that day",
         keys: () => [
-          { color: WARM, label: "three or more films that day" },
+          { color: WARM, label: "three or more watches that day" },
           { color: NEUTRAL, label: "a double feature" },
-          { color: COOL, label: "a single film" },
+          { color: COOL, label: "a single watch" },
         ],
       },
       gems: {
         aria: "One stripe per rated watch in order, marking the watches of films that are hidden gems",
         keys: () => [
           { color: WARM, label: "a hidden gem" },
-          { color: NEUTRAL, label: `rated ${GEM_MIN_RATING}+, widely seen` },
+          { color: NEUTRAL, label: `rated ${GEM_MIN_RATING}+, other films` },
           { color: COOL, label: `rated under ${GEM_MIN_RATING}` },
         ],
       },
@@ -191,7 +191,7 @@ export function StreakStripes() {
     const out = new Map<number, "gem" | "low" | "seen">();
     for (const [id, w] of latest) {
       if ((w.rating as number) < GEM_MIN_RATING) out.set(id, "low");
-      else out.set(id, (w.film?.imdb_votes ?? 0) < GEM_MAX_VOTES ? "gem" : "seen");
+      else out.set(id, w.film?.imdb_votes != null && w.film.imdb_votes < GEM_MAX_VOTES ? "gem" : "seen");
     }
     return out;
   }, [source]);

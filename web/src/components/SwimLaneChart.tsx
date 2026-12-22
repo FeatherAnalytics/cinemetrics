@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useExplorer } from "@/lib/store";
+import { octoberStory } from "@/lib/stories";
 import { primaryGenre } from "@/lib/palette";
 import { useTheme } from "@/lib/theme";
 import { BrushRectOverlay, rectContains, useDragRect, watchKey } from "@/lib/brush";
@@ -70,17 +71,11 @@ export function SwimLaneChart() {
 
   const hasSel = selectedId != null;
 
-  // Seasonal finding: how horror-heavy October runs vs the rest of the year.
   const octoberHorror = useMemo(() => {
-    let octTotal = 0;
-    let octHorror = 0;
-    for (const w of filtered) {
-      if (w.d.getUTCMonth() !== 9) continue;
-      octTotal += 1;
-      if (primaryGenre(w.film) === "Horror") octHorror += 1;
-    }
-    if (octTotal < 15) return null;
-    return Math.round((octHorror / octTotal) * 100);
+    const october = filtered.filter((w) => w.d.getUTCMonth() === 9);
+    if (october.length < 10 || new Set(october.map((w) => primaryGenre(w.film))).size < 2)
+      return null;
+    return octoberStory(october);
   }, [filtered]);
 
   // Geometry is memoized so hover state changes only re-render the tooltip,
@@ -460,7 +455,9 @@ export function SwimLaneChart() {
           story about my ratings rising over time tells the reader nothing about
           either. */}
       {!activeStory && octoberHorror != null && (
-        <ChartTakeaway>October is {octoberHorror}% horror</ChartTakeaway>
+        <ChartTakeaway>
+          {octoberHorror.headline}.{octoberHorror.subtext && ` ${octoberHorror.subtext}`}
+        </ChartTakeaway>
       )}
     </figure>
   );

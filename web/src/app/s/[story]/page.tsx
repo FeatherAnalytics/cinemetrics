@@ -5,15 +5,15 @@ import dataset from "../../../../public/data/cinemetrics.json";
 import { STORIES } from "@/lib/stories";
 
 const STORY_META: Record<string, { title: string; description: string }> = {
-  heart: { title: "Favs and likes", description: "Where the Letterboxd heart falls in my ratings, and the four films it singles out." },
-  spooktober: { title: "Spooktober", description: "October horror viewing as a seasonal ritual." },
-  "hidden-gems": { title: "Hidden gems", description: "The films I rated highest that nobody else watched." },
+  heart: { title: "Favs and likes", description: "My Letterboxd likes and the four films on my profile." },
+  spooktober: { title: "Spooktober", description: "How my October horror viewing changed over time." },
+  "hidden-gems": { title: "Hidden gems", description: "Films I rated highly with few IMDb votes." },
   runtime: { title: "Runtime", description: "How long the films I watch run, and whether length tracks with quality." },
-  "getting-pickier": { title: "Getting pickier", description: "Rating trends across eight years of logging." },
-  binges: { title: "Double features", description: "Days with two or more films, and what they have in common." },
+  "getting-pickier": { title: "Pace and ratings", description: "How my ratings and viewing pace compare across years." },
+  binges: { title: "Double features", description: "Days with two or more watches." },
   franchises: { title: "Franchise runs", description: "Multi-film arcs through shared universes." },
-  stats: { title: "The shape of it", description: "What predicts my rating, and what only predicts how much I watch." },
-  watchlist: { title: "Watchlist", description: "Films waiting to be watched, by genre, decade, and origin." },
+  stats: { title: "The shape of it", description: "Viewing pace, repeat watches and the distribution of my ratings." },
+  watchlist: { title: "Watchlist", description: "Films on my watchlist by genre, release year and origin." },
 };
 
 export function generateStaticParams() {

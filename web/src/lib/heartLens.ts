@@ -155,14 +155,7 @@ export function heartDeltaPP(rate: number, baseline: number): number {
   return (rate - baseline) * 100;
 }
 
-/**
- * A deviation label, in percent.
- *
- * Strictly these are percentage POINTS, and "pp" said so: a keyword at 94% against
- * a 47% baseline is +47pp, not 47% more often. The percent sign reads far better on
- * a chart, and the sign plus the blurb carry the "against my overall rate" framing
- * that the unit was doing on its own.
- */
 export function ppLabel(pp: number): string {
-  return `${pp > 0 ? "+" : pp < 0 ? "−" : ""}${Math.abs(pp).toFixed(0)}%`;
+  const r = Math.round(pp);
+  return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r)} pp`;
 }

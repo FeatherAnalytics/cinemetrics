@@ -6,6 +6,7 @@ import { primaryGenre, type GenreKey } from "@/lib/palette";
 import { hairline, useTheme } from "@/lib/theme";
 import { countryName } from "@/lib/countries";
 import { watchKey } from "@/lib/brush";
+import { pairedRatings } from "@/lib/stats";
 import { fmt1 } from "@/lib/format";
 
 type Row = {
@@ -122,7 +123,7 @@ export function SelectionPanel() {
     filters.keyword !== null;
   const open = !watchlistMode || openByHand || watchlistFiltered || selectedId != null;
 
-  const { rows, films, avgMe, avgCritic, genres } = useMemo(() => {
+  const { rows, films, paired, genres } = useMemo(() => {
     if (watchlistMode) {
       // A clicked film narrows the table to itself, which is what the release
       // year chart's click is for; clearing the pick restores the list.
@@ -156,8 +157,7 @@ export function SelectionPanel() {
       return {
         rows: wlRows,
         films: wlRows.length,
-        avgMe: null,
-        avgCritic: null,
+        paired: null,
         genres: [...gCounts.entries()].sort((a, b) => b[1] - a[1]),
       };
     }
@@ -185,23 +185,12 @@ export function SelectionPanel() {
     rows.sort((a, b) => compareRows(a, b, sort));
 
     // Distinct films for the summary (a rewatched film counts once).
-    const seen = new Map<number, { genre: GenreKey; mc: number | null }>();
-    for (const w of source)
-      if (!seen.has(w.tmdb_id))
-        seen.set(w.tmdb_id, { genre: primaryGenre(w.film), mc: w.film?.metascore ?? null });
-
-    const meVals = source.map((w) => w.rating).filter((v): v is number => v != null);
-    const avgMe = meVals.length ? meVals.reduce((s, v) => s + v, 0) / meVals.length : null;
-    const criticVals = [...seen.values()].map((f) => f.mc).filter((v): v is number => v != null);
-    const avgCritic = criticVals.length
-      ? criticVals.reduce((s, v) => s + v, 0) / criticVals.length
-      : null;
-
+    const seen = new Map(source.map((w) => [w.tmdb_id, primaryGenre(w.film)]));
     const gCounts = new Map<GenreKey, number>();
-    for (const f of seen.values()) gCounts.set(f.genre, (gCounts.get(f.genre) ?? 0) + 1);
+    for (const genre of seen.values()) gCounts.set(genre, (gCounts.get(genre) ?? 0) + 1);
     const genres = [...gCounts.entries()].sort((a, b) => b[1] - a[1]);
 
-    return { rows, films: seen.size, avgMe, avgCritic, genres };
+    return { rows, films: seen.size, paired: pairedRatings(source), genres };
   }, [filtered, filteredWatchlist, watchlistMode, heartMode, selectedId, sort]);
 
   const toggleSort = (key: SortKey) =>
@@ -211,7 +200,7 @@ export function SelectionPanel() {
   // there, not a selection made out of something larger.
   if (!watchlistMode && !heartMode && !filters.selection && !filters.country) return null;
 
-  const delta = avgMe != null && avgCritic != null ? avgMe - avgCritic : null;
+  const delta = paired ? Number((paired.me - paired.meta).toFixed(1)) : null;
   const clear = () => {
     setSelection(null);
     setCountry(null);
@@ -245,22 +234,11 @@ export function SelectionPanel() {
               {rows.length} watches
             </span>
           )}
-          {avgMe != null && (
+          {paired && delta != null && (
             <span className="text-xs" style={{ color: tokens.ink.secondary }}>
-              avg me <b>{fmt1(avgMe)}</b>
-              {avgCritic != null && (
-                <>
-                  {" "}
-                  · avg critic <b>{fmt1(avgCritic)}</b>
-                  {delta != null && (
-                    <>
-                      {" "}
-                      · I rate {delta >= 0 ? "+" : ""}
-                      {fmt1(delta)}
-                    </>
-                  )}
-                </>
-              )}
+              {paired.n} {paired.n === 1 ? "film" : "films"} with both scores · avg me <b>{fmt1(paired.me)}</b>
+              {" · "}avg Metascore <b>{fmt1(paired.meta)}</b>
+              {" · "}I rate {delta > 0 ? "+" : ""}{fmt1(delta)} {Math.abs(delta) === 1 ? "point" : "points"}
             </span>
           )}
         </div>

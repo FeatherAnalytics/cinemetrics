@@ -11,6 +11,8 @@
 // well separates from one with a couple of standouts — and because ratings sit
 // on a half-star lattice, medians quantised the whole track to 0, ±5 and ±10.
 
+import { ratingsByFilm } from "./stats";
+import { mean } from "./statsChart";
 import type { EnrichedWatch } from "./types";
 
 /** Minimum films behind a group before its deviation is shown at all. */
@@ -20,31 +22,6 @@ export type RatingDelta = {
   delta: number; // group mean minus overall mean, in rating points (0-100)
   n: number; // films (not watches) behind the group mean
 };
-
-function mean(xs: number[]): number | null {
-  if (xs.length === 0) return null;
-  return xs.reduce((a, b) => a + b, 0) / xs.length;
-}
-
-/**
- * One rating per FILM, so a film watched four times does not outvote three
- * films watched once. A rewatched film's ratings are averaged into a single
- * value first — that is the film's standing with me, and it is what the group
- * mean should be built from.
- */
-function ratingsByFilm(watches: EnrichedWatch[]): Map<number, number> {
-  const sums = new Map<number, { sum: number; n: number }>();
-  for (const w of watches) {
-    if (w.rating == null) continue;
-    const e = sums.get(w.tmdb_id) ?? { sum: 0, n: 0 };
-    e.sum += w.rating;
-    e.n += 1;
-    sums.set(w.tmdb_id, e);
-  }
-  const out = new Map<number, number>();
-  for (const [id, { sum, n }] of sums) out.set(id, sum / n);
-  return out;
-}
 
 /**
  * Rating deviation per group key, against the mean of the same watch set.
@@ -63,9 +40,9 @@ export function ratingDeltaByKey(
   minN = DELTA_MIN_N,
 ): Map<string, RatingDelta> {
   const perFilm = ratingsByFilm(watches);
-  const base = mean([...perFilm.values()]);
   const out = new Map<string, RatingDelta>();
-  if (base == null) return out;
+  if (!perFilm.size) return out;
+  const base = mean([...perFilm.values()]);
 
   // Collect one rating per film per key: a film contributing to several keys
   // (a co-production, a film with many keywords) votes once in each.
@@ -84,24 +61,12 @@ export function ratingDeltaByKey(
   for (const [key, films] of groups) {
     if (films.size < minN) continue;
     const m = mean([...films.values()]);
-    if (m == null) continue;
     out.set(key, { delta: m - base, n: films.size });
   }
   return out;
 }
 
-/**
- * Signed, with a percent sign: "+4%" / "−7%" / "0%".
- *
- * The rating scale is 0-100, so a four-point gap IS four percentage points of
- * it, and writing the unit matches how the other deviation on the site — the
- * heart rate on "What travels well" — already reads. A bare "+4" beside it left
- * two deviations in two notations for no reason a reader could see.
- *
- * Same shape as `ppLabel` in heartLens, including the true minus sign rather
- * than a hyphen, so the two are indistinguishable at a glance.
- */
 export function deltaLabel(delta: number): string {
   const r = Math.round(delta);
-  return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r)}%`;
+  return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r)} pts`;
 }

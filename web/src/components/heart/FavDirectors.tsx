@@ -237,8 +237,7 @@ export function FavDirectorsBlurb() {
 
   return (
     <p className="text-sm" style={{ color: tokens.ink.secondary }}>
-      Each favorite arrived with {companions === cohorts.length ? "one other film" : "company"} by
-      the same director.
+      {companions} other {companions === 1 ? "film" : "films"} in view by the directors of my favorites.
     </p>
   );
 }

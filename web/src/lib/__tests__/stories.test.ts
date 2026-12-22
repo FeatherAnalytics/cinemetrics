@@ -46,24 +46,19 @@ const pickier = STORIES.find((s) => s.id === "getting-pickier")!;
 const heart = STORIES.find((s) => s.id === "heart")!;
 
 describe("runtime", () => {
-  it("reports how much higher long films score and highlights them", () => {
-    const long1 = makeFilm({ tmdb_id: 1, runtime: 165 });
-    const long2 = makeFilm({ tmdb_id: 2, runtime: 152 });
-    const short1 = makeFilm({ tmdb_id: 3, runtime: 82 });
-    const short2 = makeFilm({ tmdb_id: 4, runtime: 78 });
-    const watches = [
-      makeWatch(long1, { tmdb_id: 1, rating: 92, date: "2023-01-01" }),
-      makeWatch(long2, { tmdb_id: 2, rating: 88, date: "2023-02-01" }),
-      makeWatch(short1, { tmdb_id: 3, rating: 60, date: "2023-03-01" }),
-      makeWatch(short2, { tmdb_id: 4, rating: 64, date: "2023-04-01" }),
-    ];
-    const result = runtime.compute([long1, long2, short1, short2], watches);
-    expect(result.headline).toMatch(/min\+/);
-    expect(result.headline).toMatch(/above/);
-    expect(result.notes).toBeDefined();
-    expect(Object.keys(result.notes!).length).toBeGreaterThan(0);
-    // Long films highlighted so they read as clustering high.
-    expect(result.selection!.size).toBe(2);
+  it("compares the same films once each and follows the direction of each gap", () => {
+    const films = Array.from({ length: 10 }, (_, i) =>
+      makeFilm({ tmdb_id: i, runtime: i < 5 ? 160 : 80, metascore: i < 5 ? 60 : 80 }),
+    );
+    const watches = films.map((f, i) => makeWatch(f, { rating: i < 5 ? 90 : 60 }));
+    watches.push(makeWatch(films[0], { date: "2023-06-16", rating: 10 }));
+    watches.push(makeWatch(makeFilm({ runtime: 160, metascore: null }), { rating: 0 }));
+    const result = runtime.compute(films, watches);
+    expect(result.headline).toContain("22 points above");
+    expect(result.notes?.contrarian).toContain("20 points below");
+    expect(result.selection!.size).toBe(7);
+    for (const film of films) film.metascore = 100 - film.metascore!;
+    expect(runtime.compute(films, watches).notes?.contrarian).toContain("20 points above");
   });
 
   it("degrades when a runtime bucket is empty", () => {
@@ -97,7 +92,8 @@ describe("getting-pickier", () => {
 
   it("reports fewer watches at a higher average over time", () => {
     const result = pickier.compute(films, watches);
-    expect(result.headline).toBe("I watch less now, but rate higher");
+    expect(result.headline).toContain("62.0 in 2019 to 85.0 in 2025");
+    expect(result.chip).toBe("Pace and ratings");
     expect(result.notes).toBeDefined();
     expect(Object.keys(result.notes!).length).toBeGreaterThan(0);
   });
@@ -141,9 +137,24 @@ describe("spooktober", () => {
       makeWatch(horror, { tmdb_id: 1, date: "2023-06-01" }),
     ];
     const result = spooktober.compute([horror, drama], watches);
-    expect(result.headline).toBe("October is spooky season");
+    expect(result.headline).toBe("October horror · 1 of 2 in 2023");
     expect(result.filters?.genres).toBeDefined();
     expect(result.monthFocus).toBe(9);
+  });
+
+  it("distinguishes steady, faded and returning October horror without a fixed cutoff year", () => {
+    const october = (year: number, horror: number) =>
+      Array.from({ length: 10 }, (_, i) => makeWatch(
+        makeFilm({ tmdb_id: i, genres: [i < horror ? "Horror" : "Drama"] }),
+        { date: `${year}-10-${10 + i}` },
+      ));
+    const steady = [...october(2012, 8), ...october(2013, 9)];
+    expect(spooktober.compute([], steady).headline).toContain("each year from 2012 to 2013");
+    const faded = [...steady, ...october(2014, 1)];
+    expect(spooktober.compute([], faded).headline).toContain("faded in 2014");
+    const revival = spooktober.compute([], [...faded, ...october(2015, 7)]);
+    expect(storyTeaser(spooktober.id, revival)).toContain("returned in 2015");
+    expect(revival.subtext).toContain("1 of 10 in 2014 to 7 of 10 in 2015");
   });
 
   it("degrades when there is no October horror", () => {
@@ -228,7 +239,7 @@ describe("binges", () => {
     ];
     const result = binges.compute([a, b, c, solo], watches);
     expect(result.headline).toContain("1 double-feature day");
-    expect(result.headline).toContain("peaking at 3 films on June 15, 2023");
+    expect(result.headline).toContain("peaking at 3 watches on June 15, 2023");
     expect(result.selection!.size).toBe(3); // the solo day is excluded
   });
 
@@ -257,7 +268,7 @@ describe("franchises", () => {
     const result = franchises.compute([hp1, hp2, bond, standalone], watches);
     expect(result.headline).toBe("Wizard: 3 watches across 2 films");
     expect(result.selection!.size).toBe(3);
-    expect(result.notes?.rewatch).toContain("%");
+    expect(result.notes?.rewatch).toBeUndefined();
   });
 
   it("degrades when no collection has two watched films", () => {
@@ -336,12 +347,13 @@ describe("heart", () => {
       rated(3, 70, false),
       rated(4, 80, true),
       rated(5, 100, true),
+      rated(6, 70, false),
+      rated(7, 80, true),
+      rated(8, 80, true),
     ];
     const r = heart.compute([], watches);
-    // The band is 70 to 89, so 60 and 100 are outside it: three watches in, two
-    // hearted. 67%, and the 60 and the 100 must not reach the numerator.
     expect(r.headline).toContain("67%");
-    expect(r.headline).toContain("3 watches");
+    expect(r.headline).toContain("6 watches");
   });
 
   it("says so plainly when nothing in view recorded a heart", () => {

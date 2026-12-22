@@ -67,9 +67,7 @@ export function CategoryBars({
    * the axis cannot give, and it states the gap against the level it departs
    * from rather than against nothing.
    *
-   * "share" needs a value on a ratio scale with a non-zero median. Not for the
-   * pace chart, whose `fmt` is a reciprocal: a percentage of a rate printed as
-   * a duration is not a number that means anything.
+   * "share" needs a value on a ratio scale with a non-zero median.
    */
   barLabel?: "value" | "share";
   /**
@@ -104,16 +102,7 @@ export function CategoryBars({
   const MR = 12;
   const MB = 30;
 
-  /**
-   * The heights on screen, which lag the values on a filter change.
-   *
-   * Only the geometry reads these. Every NUMBER stays on the target: the axis
-   * ticks, the median, and the label riding each bar. Counting a label up
-   * through its intermediate values would be noise at best, and on the pace
-   * chart it would be wrong — that chart's `fmt` is a reciprocal, so a rate
-   * easing up through nearly zero prints as thousands of days between films
-   * for the first few frames.
-   */
+  // Animate only geometry so the labels always show the target values.
   const values = useMemo(() => bars.map((b) => b.value), [bars]);
   const drawn = useAnimatedValues(values);
 

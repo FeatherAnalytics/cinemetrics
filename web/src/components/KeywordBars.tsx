@@ -5,7 +5,6 @@ import { useExplorer } from "@/lib/store";
 import { primaryGenre, type GenreKey } from "@/lib/palette";
 import { hairline, useTheme } from "@/lib/theme";
 import { watchKey } from "@/lib/brush";
-import { computeResiduals } from "@/lib/stats";
 import { BAR_H, GAP } from "@/lib/barChart";
 import { heartByFilm, heartDeltaPP, ppLabel } from "@/lib/heartLens";
 import { a11yMark } from "./stats/pick";
@@ -36,7 +35,8 @@ export function KeywordBars() {
   const hearts = useMemo(() => heartByFilm(all), [all]);
 
   const bars = useMemo<KeywordBar[]>(() => {
-    const { films } = computeResiduals(filtered, byId);
+    // Heart rates need a known heart, regardless of external score coverage.
+    const films = [...new Map(filtered.map((w) => [w.tmdb_id, w])).values()];
     if (films.length === 0) return [];
 
     // The baseline every keyword is measured against: my heart rate across the
@@ -137,7 +137,7 @@ export function KeywordBars() {
   // the denominator with them and the bars would hold still.
   const maxAbs = useMemo(() => {
     if (bars.length === 0) return 10;
-    return Math.max(...bars.map((b) => Math.abs(valueOf(b))));
+    return Math.max(1, ...bars.map((b) => Math.abs(valueOf(b))));
   }, [bars]);
 
   const HEIGHT = bars.length * (BAR_H + GAP) + 40;
@@ -152,7 +152,7 @@ export function KeywordBars() {
         }}
       >
         Not enough data for keyword analysis: it needs a keyword shared by{" "}
-        {MIN_FILMS}+ rated films. Widen the filters to bring more films in.
+        {MIN_FILMS}+ films with known heart status. Widen the filters to bring more films in.
       </div>
     );
   }

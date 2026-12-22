@@ -357,7 +357,7 @@ export function MostRewatchedBlurb() {
   const pct = Math.round((100 * repeatFilms) / allFilms);
   return (
     <>
-      Rewatching is concentrated: <b>{pct}%</b> of films ({repeatFilms} of {allFilms}) account for
+      <b>{pct}%</b> of films ({repeatFilms} of {allFilms}) account for
       all {returns} returns.
     </>
   );

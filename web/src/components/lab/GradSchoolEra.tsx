@@ -382,7 +382,9 @@ export function GradSchoolEra({ stats }: { stats: EraStats }) {
       </p>
 
       <p className="mt-5 max-w-2xl text-sm font-bold" style={{ color: tokens.ink.primary }}>
-        The trend walks straight through it.
+        {vsBefore.ratingIsNoise && stats.vsAfter.ratingIsNoise
+          ? "The trend walks straight through it. Neither neighboring year shows a clear rating gap."
+          : "How the span compares with its neighbors"}
       </p>
 
       <p className="mt-2 max-w-2xl text-sm" style={{ color: tokens.ink.secondary }}>
@@ -391,21 +393,23 @@ export function GradSchoolEra({ stats }: { stats: EraStats }) {
         The rating line enters the span at {opens.meanRating.toFixed(1)} and leaves it at{" "}
         {closes.meanRating.toFixed(1)}, wandering in between. Across the span it travels {fmt1(ratingStretch.netDelta)} points net, around the{" "}
         {Math.round(ratingStretch.netPercentile)}th percentile of the {ratingStretch.comparable}{" "}
-        stretches of the same length. That is a middling stretch, not a still one: no stillness
-        finding here. The climb that got it to{" "}
-        {Math.round(opens.meanRating)} finishes before the shading starts, running up from{" "}
-        {fmt1(trough.mean)} in {trough.year}.
+        stretches of the same length.{" "}
+        {ratingStretch.netPercentile >= 25 && ratingStretch.netPercentile <= 75 &&
+          "That is a middling stretch, not a still one. There’s no stillness finding here. "}
+        {trough.year < Number(GRAD_SCHOOL.start.slice(0, 4)) && trough.mean < opens.meanRating
+          ? `The climb that got it to ${fmt1(opens.meanRating)} finishes before the shading starts, running up from ${fmt1(trough.mean)} in ${trough.year}.`
+          : `The lowest annual mean was ${fmt1(trough.mean)} in ${trough.year}.`}
       </p>
 
       <p className="mt-2 max-w-2xl text-sm" style={{ color: tokens.ink.secondary }}>
-        The pace line is not flat inside the span. It falls to{" "}
-        {fmt1(spanPaceRange.low.filmsPerMonth)} films a month by{" "}
-        {monthLabel(spanPaceRange.low.key)}, recovers to{" "}
-        {fmt1(spanPaceRange.high.filmsPerMonth)} by {monthLabel(spanPaceRange.high.key)}, and
-        finishes higher than it began. Neither edge breaks. The fall from the early years ends
-        before the span opens, and the steepest decline in the log comes after it closes:{" "}
-        {fmt1(after.perWeek)} watches a week in the twelve months after against{" "}
-        {fmt1(span.perWeek)} inside.
+        {spanPaceRange.high.filmsPerMonth > spanPaceRange.low.filmsPerMonth &&
+          "The pace line is not flat inside the span. "}
+        The rolling pace ranged from {fmt1(spanPaceRange.low.filmsPerMonth)} watches
+        per month in {monthLabel(spanPaceRange.low.key)} to {fmt1(spanPaceRange.high.filmsPerMonth)} in{" "}
+        {monthLabel(spanPaceRange.high.key)}.
+        {after.perWeek < span.perWeek ? " Viewing slowed" : after.perWeek > span.perWeek
+          ? " Viewing picked up" : " Viewing held steady"} after school.
+        I logged {fmt1(after.perWeek)} watches a week in the following year against {fmt1(span.perWeek)} inside the span.
       </p>
 
       {/* The honest comparison, and the reason this section does not quote the
@@ -449,15 +453,9 @@ export function GradSchoolEra({ stats }: { stats: EraStats }) {
           What this cannot do is show that nothing happened.
         </p>
         <p className="mt-2 max-w-2xl text-sm" style={{ color: tokens.ink.secondary }}>
-          A chart cannot establish an absence. Against the year on each side,{" "}
-          {vsBefore.ratingIsNoise
-            ? `the rating moves ${fmt1(vsBefore.ratingDiff)} points, inside what ${span.watches} watches can resolve`
-            : `the rating moves ${fmt1(vsBefore.ratingDiff)} points, which is now large enough to read, so this sentence needs rewriting`}
-          , and{" "}
-          {vsBefore.volumeIsNoise
-            ? "the viewing rate is indistinguishable"
-            : "the viewing rate now differs, so this sentence needs rewriting"}
-          . The percentile above is a rank among overlapping stretches rather than a test. It
+          A chart cannot establish an absence. Compared with the year before school, my mean rating
+          differed by {fmt1(vsBefore.ratingDiff)} points. Compared with the following year, it
+          differed by {fmt1(stats.vsAfter.ratingDiff)} points. The percentile above is a rank among overlapping stretches rather than a test. It
           locates the span, which is not evidence about it.
         </p>
         {/* The baseline trap this library is prone to, stated as a property of
@@ -465,11 +463,12 @@ export function GradSchoolEra({ stats }: { stats: EraStats }) {
             reader meeting the bigger number somewhere else needs to be able to
             find out here why it is the wrong one. */}
         <p className="mt-2 max-w-2xl text-sm" style={{ color: tokens.ink.secondary }}>
-          Set the span against everything outside it and the rating looks{" "}
-          {fmt1(vsOutside.ratingDiff)} points higher. That is the wrong comparison:{" "}
+          {vsOutside.ratingDiff === 0
+            ? "My average was the same inside and outside the span."
+            : `Set the span against everything outside it and the rating looks ${vsOutside.ratingDiff > 0 ? fmt1(vsOutside.ratingDiff) : fmt1(-vsOutside.ratingDiff)} points ${vsOutside.ratingDiff > 0 ? "higher" : "lower"}.`}
+          {" "}That is the wrong comparison.{" "}
           {early.watches} of the {stats.outsideWatches} watches outside the span are early years,
-          at {fmt1(early.meanRating)}, so it mostly measures the distance from those. Against the
-          neighbors in the table above, the gap goes away.
+          with a mean of {fmt1(early.meanRating)}. The adjacent years give a closer comparison in time.
         </p>
         <p className="mt-2 max-w-2xl text-sm" style={{ color: tokens.ink.secondary }}>
           This is when I was in school and this is where the lines went. It is not evidence that

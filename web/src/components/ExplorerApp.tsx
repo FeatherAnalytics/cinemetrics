@@ -133,7 +133,7 @@ export const CHART_SECTIONS: ChartSection[] = [
   },
   {
     id: "likedcurve",
-    title: "The heart follows the rating",
+    title: "Hearts by rating",
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: <LikedByRatingBlurb />,
     Chart: LikedByRating,
@@ -141,11 +141,11 @@ export const CHART_SECTIONS: ChartSection[] = [
   },
   {
     id: "heartpredictors",
-    title: "Nothing decides the ones in between",
+    title: "Hearts by group",
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: (
       <>
-        Every watch with a recorded heart, grouped.
+        Share of watches with a heart in each group.
       </>
     ),
     Chart: WhatMovesTheHeart,
@@ -153,7 +153,7 @@ export const CHART_SECTIONS: ChartSection[] = [
   },
   {
     id: "favtie",
-    title: "Four of nineteen",
+    title: "Profile favorites among my top ratings",
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: <FavsAmongTheBestBlurb />,
     Chart: FavsAmongTheBest,
@@ -161,7 +161,7 @@ export const CHART_SECTIONS: ChartSection[] = [
   },
   {
     id: "favdirectors",
-    title: "A favorite brings company",
+    title: "Directors of my favorites",
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: <FavDirectorsBlurb />,
     Chart: FavDirectors,
@@ -224,7 +224,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: (
       <>
-        Watches per calendar day, so a taller bar is a busier month.
+        Each month is adjusted for calendar days in the selected years, from the first logged watch through the last.
       </>
     ),
     Chart: MonthlyPace,
@@ -296,7 +296,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     ),
     heartBlurb: (
       <>
-        Second thoughts on films I already loved: hearted, and returned to at least once.
+        Films I hearted and watched more than once.
       </>
     ),
     Chart: RewatchCadence,
@@ -309,7 +309,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     blurbClass: "mb-2 max-w-2xl text-xs",
     blurb: (
       <>
-        Each film, placed by how far my rating sits from the critics&rsquo; prediction.
+        Each film’s average rating against a prediction from Metascore, Rotten Tomatoes and IMDb across my whole library.
       </>
     ),
     heartBlurb: (
@@ -338,7 +338,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     blurbClass: "mb-3 max-w-2xl text-xs",
     blurb: (
       <>
-        Keywords I heart more often than I heart anything, and less. Distance from my overall rate, in points.
+        Heart rate by keyword, in percentage points above or below my average.
       </>
     ),
     Chart: KeywordBars,
@@ -351,7 +351,7 @@ export const CHART_SECTIONS: ChartSection[] = [
     blurb: (
       <>
         Countries by how many of my films they made. The right column is the heart, against
-        my overall rate.
+        my overall rate in percentage points.
       </>
     ),
     Chart: CountryBars,
@@ -731,7 +731,7 @@ function Explorer() {
             {activeStory === "stats" && (
               <StoryBeats>
                 {sections
-                  .filter((s) => !["pace", "todate", "velocity", "rewatched"].includes(s.id))
+                  .filter((s) => !["monthly", "ytd", "velocity", "rewatched"].includes(s.id))
                   .map(({ id, title, Chart }) => (
                     <section key={id} id={`chart-${id}`} className="scroll-mt-6">
                       <h2

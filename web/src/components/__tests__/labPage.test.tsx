@@ -146,7 +146,7 @@ describe("the rail carries readouts and not controls", () => {
     // The null result is stated as a word, not left as a signed number for the
     // reader to interpret, and the word is looked up.
     expect(stats.ratingGapIsNoise).toBe(true);
-    expect(rail).toContain("Unchanged");
+    expect(rail).toContain("Inconclusive");
   });
 });
 
@@ -157,7 +157,7 @@ describe("what the trim was allowed to remove and what it was not", () => {
     expect(text).not.toContain("Not a travel finding");
     // The claims it carried are still on the page, in the sections that own them.
     expect(text).toContain(ratioLabel(stats.filmsPerDayRatio));
-    expect(text).toMatch(/does not move|Unchanged/);
+    expect(text).toContain("includes zero");
   });
 
   it("keeps an Against it note on every prototype panel", () => {

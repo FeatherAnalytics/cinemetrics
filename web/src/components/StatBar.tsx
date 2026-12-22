@@ -126,10 +126,7 @@ export function StatBar() {
  * The same three tiles, measured against the watchlist.
  *
  * "Time to clear" is the screen-time tile's counterpart: the log's version asks
- * how long has been spent, so the list's asks how long is owed. Its subtext is
- * the average runtime, which is the same pairing the watched version uses — but
- * only while unfiltered, because once a filter is on, how many films still carry
- * a runtime is the more urgent caveat and the two cannot share one line.
+ * how long has been spent, so the list's asks how long is owed.
  *
  * "Already seen" sits under the count rather than in a tile of its own: it is a
  * caveat about that number, not a statistic beside it — the reason "136 on the
@@ -137,10 +134,12 @@ export function StatBar() {
  */
 function WatchlistStats({ films, total }: { films: WatchlistFilm[]; total: number }) {
   const { tokens } = useTheme();
-  const withRuntime = films.filter((f) => f.runtime != null);
+  const unseen = films.filter((f) => !f.watched);
+  const withRuntime = unseen.filter((f) => f.runtime != null && f.runtime > 0);
   const minutes = withRuntime.reduce((sum, f) => sum + (f.runtime ?? 0), 0);
-  const screen = formatScreenTime(minutes);
-  const avgRuntime = withRuntime.length ? minutes / withRuntime.length : null;
+  const screen = unseen.length > 0 && !withRuntime.length
+    ? { value: "—", unit: "" }
+    : formatScreenTime(minutes);
   const watched = films.filter((f) => f.watched).length;
   const isFiltered = films.length < total;
   // Distinct production countries, counting every co-producer — the same rule
@@ -163,19 +162,11 @@ function WatchlistStats({ films, total }: { films: WatchlistFilm[]; total: numbe
         <div className="font-mono text-[9px] uppercase tracking-[0.1em]" style={{ color: tokens.ink.muted }}>
           time to clear
         </div>
-        {isFiltered ? (
-          withRuntime.length < films.length && (
-            <div className="font-mono text-[9px]" style={{ color: tokens.ink.muted }}>
-              {withRuntime.length} of {films.length} timed
-            </div>
-          )
-        ) : (
-          avgRuntime != null && (
-            <div className="font-mono text-[9px]" style={{ color: tokens.ink.muted }}>
-              {Math.round(avgRuntime)} min avg
-            </div>
-          )
-        )}
+        <div className="font-mono text-[9px]" style={{ color: tokens.ink.muted }}>
+          {withRuntime.length === unseen.length
+            ? `${unseen.length} unseen`
+            : `${withRuntime.length} of ${unseen.length} unseen timed`}
+        </div>
       </div>
       <div className="min-w-0">
         <div className="text-lg font-bold leading-tight lg:text-xl" style={{ color: tokens.ink.primary }}>

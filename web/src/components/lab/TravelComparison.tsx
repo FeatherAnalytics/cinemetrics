@@ -212,7 +212,7 @@ export function TravelComparison({ stats }: { stats: TravelStats }) {
             Films per viewing day
           </h4>
           <p className="mt-0.5 mb-2 text-xs" style={{ color: tokens.ink.muted }}>
-            {ratioLabel(stats.filmsPerDayRatio)} more. {travel.watches} watches over{" "}
+            {ratioLabel(stats.filmsPerDayRatio)} as many watches per flight day as per ordinary viewing day. {travel.watches} watches over{" "}
             {travel.days} flight days against {ordinary.watches} over {ordinary.days} others.
           </p>
           <BarPair
@@ -237,7 +237,7 @@ export function TravelComparison({ stats }: { stats: TravelStats }) {
             Share of days viewing more than one film
           </h4>
           <p className="mt-0.5 mb-2 text-xs" style={{ color: tokens.ink.muted }}>
-            {ratioLabel(stats.multiFilmRatio)} likelier. {travel.multiFilmDays} of {travel.days}{" "}
+            Flight-day share divided by ordinary viewing-day share · {ratioLabel(stats.multiFilmRatio)}. {travel.multiFilmDays} of {travel.days}{" "}
             against {ordinary.multiFilmDays} of {ordinary.days}.
           </p>
           <BarPair
@@ -262,12 +262,11 @@ export function TravelComparison({ stats }: { stats: TravelStats }) {
             Mean rating with 95% confidence intervals
           </h4>
           <p className="mt-0.5 mb-2 text-xs" style={{ color: tokens.ink.muted }}>
-            {stats.ratingGapIsNoise ? "Unchanged" : "Changed"}. The two means differ by{" "}
-            {signedLabel(stats.ratingDiff)} points over {travel.ratingN} watches, and the 95% CI on
-            that gap runs {signedLabel(stats.ratingDiffCi[0])} to{" "}
-            {signedLabel(stats.ratingDiffCi[1])}, so it
-            {stats.ratingGapIsNoise ? " includes no change at all" : " excludes no change"}. Both
-            medians are {travel.medianRating}.
+            Subtracting the ordinary viewing-day mean from the flight-day mean gives{" "}
+            {signedLabel(stats.ratingDiff)} points. With {travel.ratingN} flight-day ratings, the 95% CI on that gap runs from{" "}
+            {signedLabel(stats.ratingDiffCi[0])} to {signedLabel(stats.ratingDiffCi[1])} and{" "}
+            {stats.ratingGapIsNoise ? "includes" : "excludes"} zero.
+            The medians were {travel.medianRating} on flight days and {ordinary.medianRating} on other viewing days.
           </p>
           <div className="relative">
             <svg

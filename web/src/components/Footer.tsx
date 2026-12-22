@@ -38,10 +38,9 @@ export function Footer() {
       }}
     >
       <p className="max-w-2xl">
-        Built from my Letterboxd history: an RSS feed feeds a dbt / DuckDB pipeline that
-        enriches each film with data from TMDB and OMDb then exports the static JSON
-        this page reads. A GitHub Action checks the feed each morning and, only when there&rsquo;s
-        a new watch, re-runs the pipeline and redeploys.
+        A daily GitHub Action checks my Letterboxd feed and refreshes recommendation candidates.
+        When the data changes, dbt and DuckDB rebuild the site data using TMDB and OMDb details.
+        The site publishes after validation.
       </p>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <a
@@ -61,7 +60,7 @@ export function Footer() {
           Data model docs
         </a>
         {updated && (
-          <span className="font-mono text-[#67655f]">· data through {updated}</span>
+          <span className="font-mono text-[#67655f]">· last logged watch {updated}</span>
         )}
       </p>
     </footer>

@@ -4,14 +4,14 @@ import { STORIES } from "@/lib/stories";
 
 const STORY_HEADLINES: Record<string, string> = {
   heart: "Where the heart falls",
-  spooktober: "October horror ritual",
-  "hidden-gems": "Films nobody else watched",
+  spooktober: "Horror in October",
+  "hidden-gems": "High ratings, few IMDb votes",
   runtime: "How long, how good",
-  "getting-pickier": "Eight years of ratings",
+  "getting-pickier": "Pace and ratings by year",
   binges: "Days with two or more",
   franchises: "Multi-film arcs",
   stats: "The shape of it",
-  watchlist: "Films waiting to be watched",
+  watchlist: "My watchlist",
 };
 
 export const size = { width: 1200, height: 630 };

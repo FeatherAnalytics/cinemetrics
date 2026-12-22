@@ -134,10 +134,8 @@ function solveOLS(X: number[][], y: number[]): number[] {
   return beta;
 }
 
-export function computeResiduals(
-  watches: EnrichedWatch[],
-  byId: Map<number, Film>,
-): RegressionResult {
+// Each film has one external score, even if I logged several ratings.
+export function ratingsByFilm(watches: EnrichedWatch[]) {
   const agg = new Map<number, { sum: number; n: number }>();
   for (const w of watches) {
     if (w.rating == null) continue;
@@ -147,14 +145,36 @@ export function computeResiduals(
     agg.set(w.tmdb_id, a);
   }
 
+  return new Map([...agg].map(([id, { sum, n }]) => [id, sum / n]));
+}
+
+export function pairedRatings(watches: EnrichedWatch[]) {
+  const scores = new Map(watches.map((w) => [w.tmdb_id, w.film?.metascore]));
+  let me = 0;
+  let meta = 0;
+  let n = 0;
+  for (const [id, rating] of ratingsByFilm(watches)) {
+    const score = scores.get(id);
+    if (score == null) continue;
+    me += rating;
+    meta += score;
+    n++;
+  }
+  return n ? { me: me / n, meta: meta / n, n } : null;
+}
+
+export function computeResiduals(
+  watches: EnrichedWatch[],
+  byId: Map<number, Film>,
+): RegressionResult {
   const rows: { tmdb_id: number; me: number; meta: number; rt: number; imdb: number }[] = [];
-  for (const [id, a] of agg) {
+  for (const [id, me] of ratingsByFilm(watches)) {
     const film = byId.get(id);
     if (!film || film.metascore == null || film.rt_rating == null || film.imdb_rating == null)
       continue;
     rows.push({
       tmdb_id: id,
-      me: a.sum / a.n,
+      me,
       meta: film.metascore,
       rt: film.rt_rating,
       imdb: film.imdb_rating,
