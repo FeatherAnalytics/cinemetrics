@@ -3,12 +3,15 @@ name: Lights (CI)
 on:
   pull_request:
     branches: [final-cut]
-  push:
-    branches: [final-cut]
+  # Deploy calls these same checks for every final-cut push.
+  workflow_call: {}
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -60,6 +63,12 @@ jobs:
       - run: uv run pytest
       - name: Check doc figures match the data
         run: uv run python scripts/update_doc_stats.py --check
+      - name: Check committed site data against the rebuilt marts
+        run: |
+          uv run python scripts/export_web.py
+          uv run python scripts/compute_story_stats.py
+          uv run python scripts/train_embeddings.py
+          git diff --exit-code --stat -- web/public/data
 
   web:
     runs-on: ubuntu-latest

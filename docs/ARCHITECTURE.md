@@ -247,13 +247,11 @@ The three workflows are named for the call to roll: "Lights (CI)", "Camera (Upda
 "Action! (Deploy)". The filenames stay literal, because that is what `gh workflow run` and
 the links below refer to.
 
-**[`ci.yml`](../.github/workflows/ci.yml)** — "Lights (CI)", on pull requests to `final-cut`.
-Three independent jobs: `lint` (ruff + eslint), `data` (`dbt deps` then `dbt build`, which
-runs all <!--stat:dbt_tests-->44<!--/stat--> tests), and `web` (vitest + Next.js build).
+**[`ci.yml`](../.github/workflows/ci.yml)** runs on pull requests to `final-cut`, on manual dispatch and as the first job of every deployment. The lint job runs Ruff, Pyright and ESLint. The data job builds the marts, runs all <!--stat:dbt_tests-->44<!--/stat--> dbt tests and pytest, checks the doc figures and compares the regenerated dashboard data, story statistics and embedding version with the committed files. The web job runs Vitest and builds the static site.
 
-**[`deploy.yml`](../.github/workflows/deploy.yml)** — "Action! (Deploy)", on push to
-`final-cut` and on manual dispatch. Builds the web bundle and publishes to Pages. Concurrency
-group `pages`, no cancel-in-progress.
+**[`deploy.yml`](../.github/workflows/deploy.yml)** runs on pushes to `final-cut` and on manual dispatch. After CI passes, the workflow builds the production site and stages the Pages artifact. The nightly update requests `refresh_embeddings` so the build also regenerates the recommendation files from the checked commit, verifies their version and uploads them to R2 before Pages deploys. To retry a failed nightly deployment, dispatch this workflow on `final-cut` with that option enabled. Ordinary pushes and manual deployments leave R2 alone by default.
+
+The `pages` concurrency group lets a running deployment finish. A newer push can replace a pending nightly deployment, deferring its R2 upload until the next nightly update or a manual retry.
 
 It also generates the dbt documentation site. The catalog has no relations to describe until
 the seeds are built, and the DuckDB file is gitignored, so the deploy job runs `dbt deps` and
@@ -290,24 +288,16 @@ Two things about it are deliberate and easy to undo by accident:
 The card uses the Geist Regular that `next/og` bundles rather than loading the site's fonts,
 which would mean committing a font binary or fetching one mid-build.
 
-**[`update-data.yml`](../.github/workflows/update-data.yml)** — "Camera (Update Data)", daily at
-08:23 UTC, plus manual dispatch.
+### Nightly data updates
 
-1. [`scripts/update.py`](../scripts/update.py): fetch Letterboxd RSS
-   ([`ingest/letterboxd.py`](../ingest/letterboxd.py)), enrich any new films via TMDB and OMDb
-   ([`ingest/http.py`](../ingest/http.py)), append to seeds, run `dbt build`, re-export the JSON.
-2. If nothing changed, stop. Every subsequent step is gated on the diff.
-3. Fetch new recommendation candidates from TMDB
-   ([`scripts/fetch_candidates.py`](../scripts/fetch_candidates.py)).
-4. Validate the candidate seed with `dbt build --select candidate_enrichment+`, scoped to that
-   path because step 1 already built and tested everything else.
-5. Retrain embeddings and upload to R2.
-6. Commit the seeds and JSON to `final-cut`, then dispatch `deploy.yml`.
+**[`update-data.yml`](../.github/workflows/update-data.yml)** runs daily at 08:23 UTC or on manual dispatch from `final-cut`. The `update-data` concurrency group lets the current run finish because overlapping runs could append the same watches and race to push. The job needs `contents: write` to push, `actions: write` to dispatch deployment and `issues: write` to report failures. Declaring permissions removes all unlisted scopes.
 
-Concurrency group `update-data`, with `cancel-in-progress: false`. Two overlapping runs would
-race on the same append and push, and cancelling a run that has already appended locally is
-worse than letting it finish. The job needs `contents: write` to push and `actions: write` to
-dispatch the deploy; declaring `permissions` at all drops every unlisted scope to none.
+1. [`scripts/update.py`](../scripts/update.py) reads [Letterboxd RSS](../ingest/letterboxd.py), enriches new films via [TMDB and OMDb](../ingest/http.py), appends to the seeds, builds the marts and exports JSON when new watches arrive. [`scripts/fetch_candidates.py`](../scripts/fetch_candidates.py) runs even if RSS fails so the API cache stays warm.
+2. If both steps succeed and the tracked data changed, build and test the full dbt project, export the dashboard and repair poster slices. Rebuild and re-export if repairs changed the seed.
+3. Compute story statistics, train embeddings and evaluate recommendations. Refresh and check the doc figures against the new results.
+4. Commit the seeds, exports and docs together, push to `final-cut` and dispatch `deploy.yml` with `refresh_embeddings` enabled. A concurrent push stops the update so a later run can validate the newer inputs.
+
+A failed update can still save the API cache and open a failure issue. It cannot proceed to the next publication step.
 
 ### Guardrails worth knowing about
 
@@ -357,12 +347,7 @@ dbt runs from [`transform/`](../transform/) with `--profiles-dir .`. The committ
 
 ## Keeping the figures honest
 
-Counts quoted in this document and on the dbt docs landing page, plus the lineage diagram, are
-generated by [`scripts/update_doc_stats.py`](../scripts/update_doc_stats.py) from the built marts
-and the dbt manifest. It needs both, so run it after `dbt build`.
-`update-data.yml` runs it after the daily rebuild and commits the docs alongside the seeds.
-Locally, `make doc-stats` rewrites them; `make test` and CI run `update_doc_stats.py --check`,
-which fails if any figure disagrees with the data.
+[`scripts/update_doc_stats.py`](../scripts/update_doc_stats.py) generates figures for this document, the dbt landing page and the README from the built marts, dbt manifest and recommendation evaluation. Run `make doc-stats` after rebuilding the data and updating the evaluation. The nightly job refreshes and checks the figures before committing. Local `make test` and CI use `--check` to fail on drift without rewriting the files.
 
 Two mechanisms, because the two files are rendered by different things:
 
