@@ -134,7 +134,7 @@ flowchart LR
 
 [`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) builds a one-time snapshot from the Letterboxd export. It flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). Only the WL badge on recommendation cards uses it. The nightly pipeline does not sync the list with Letterboxd.
 
-Current scale: <!--stat:watches-->832<!--/stat--> watches, <!--stat:films-->698<!--/stat--> films, <!--stat:candidates-->74,974<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
+Current scale: <!--stat:watches-->836<!--/stat--> watches, <!--stat:films-->701<!--/stat--> films, <!--stat:candidates-->75,271<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
 
 Those figures are generated — see [Keeping the figures honest](#keeping-the-figures-honest). The
 dashboard header and the share card derive their own counts separately at build time, from
@@ -184,8 +184,8 @@ Two rules protect this:
 recorded them. `liked` is stored as a nullable boolean, so the unknowns are NULL. `is_rewatch` is
 stored as `false` for those rows, which is *not* the same as "was a first viewing". Filter on
 `liked is not null` to isolate the rows that actually recorded either field. Ignoring this
-understates the affection rate by <!--stat:affection_delta-->7.2<!--/stat--> points and the
-rewatch rate by <!--stat:rewatch_delta-->4.9<!--/stat--> points.
+understates the affection rate by <!--stat:affection_delta-->7.1<!--/stat--> points and the
+rewatch rate by <!--stat:rewatch_delta-->4.8<!--/stat--> points.
 
 The derivation and its reasoning live in
 [`stg_film_log.sql`](../transform/models/staging/stg_film_log.sql).
@@ -437,14 +437,14 @@ anything in the README.
   external links, and its not-null test is a warning rather than an error. Both are declared in
   [`_marts.yml`](../transform/models/marts/_marts.yml).
 - **Ratings** are 0–100 (`my_rating`); `star_rating` is 0–5. The factor is exactly 20,
-  measured across the <!--stat:seed_rows_both-->703<!--/stat--> rows that arrived carrying both.
+  measured across the <!--stat:seed_rows_both-->707<!--/stat--> rows that arrived carrying both.
   Derived in [`stg_film_log.sql`](../transform/models/staging/stg_film_log.sql).
 - **"Rewatches" and "returns" are different numbers.**
-  <!--stat:flagged_rewatches-->221<!--/stat--> rows are flagged as rewatches, but
+  <!--stat:flagged_rewatches-->222<!--/stat--> rows are flagged as rewatches, but
   <!--stat:flagged_once-->88<!--/stat--> of those are films whose first viewing predates the
   dataset. Counting actual return visits in the data gives
-  <!--stat:returns-->134<!--/stat--> returns across
-  <!--stat:films_with_returns-->90<!--/stat--> films. Always state which one a figure means.
+  <!--stat:returns-->135<!--/stat--> returns across
+  <!--stat:films_with_returns-->91<!--/stat--> films. Always state which one a figure means.
 - **Sheet-era stars are derived**, not recorded. The 129 pre-Letterboxd rows carry `my_rating` but no `star_rating`; `stg_film_log.sql` fills them via `coalesce(star_rating, my_rating / 20)`, which lands exactly on Letterboxd's half-star vocabulary.
 - **Ratings live in `ratings.csv`, not `diary.csv`.** The per-entry `Rating` in the Letterboxd diary export is frequently blank even when the film is rated. Never sync ratings from the diary; it would destroy real data.
 - **Franchise rollups** are curated in the

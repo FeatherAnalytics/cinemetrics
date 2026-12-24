@@ -1,25 +1,25 @@
 {
   "kruskal_genre": {
-    "H": 18.09,
+    "H": 17.84,
     "groups": 6,
-    "n": 599,
+    "n": 602,
     "p": 0.0
   },
   "kruskal_month": {
-    "H": 25.47,
+    "H": 25.72,
     "groups": 12,
-    "n": 599,
+    "n": 602,
     "p": 0.01
   },
   "kruskal_weekday": {
-    "H": 10.67,
+    "H": 10.64,
     "groups": 7,
-    "n": 599,
+    "n": 602,
     "p": 0.1
   },
   "latest_full_year": 2025,
   "latest_watches": 64,
-  "mid_rating_share": 0.77,
+  "mid_rating_share": 0.78,
   "nov_watches": 40,
   "oct_nov_ratio": 3.4,
   "oct_watches": 134,
@@ -30,6 +30,6 @@
   "pandemic_watches": 291,
   "rewatch_first_share": 0.219,
   "rewatch_first_year": 2020,
-  "rewatch_last_share": 0.391,
+  "rewatch_last_share": 0.384,
   "rewatch_last_year": 2026
 }
