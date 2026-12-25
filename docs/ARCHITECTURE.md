@@ -134,7 +134,7 @@ flowchart LR
 
 [`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) builds a one-time snapshot from the Letterboxd export. It flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). Only the WL badge on recommendation cards uses it. The nightly pipeline does not sync the list with Letterboxd.
 
-Current scale: <!--stat:watches-->836<!--/stat--> watches, <!--stat:films-->701<!--/stat--> films, <!--stat:candidates-->75,271<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
+Current scale: <!--stat:watches-->836<!--/stat--> watches, <!--stat:films-->701<!--/stat--> films, <!--stat:candidates-->75,568<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
 
 Those figures are generated — see [Keeping the figures honest](#keeping-the-figures-honest). The
 dashboard header and the share card derive their own counts separately at build time, from
