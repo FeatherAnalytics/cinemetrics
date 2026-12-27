@@ -7,7 +7,7 @@
 
 This is the dbt layer behind [featheranalytics.dev/cinemetrics](https://featheranalytics.dev/cinemetrics),
 a personal film analytics dashboard built from eight years of Letterboxd watch
-history: 837 viewings of 701 films.
+history: 839 viewings of 702 films.
 
 ## How to read this
 
@@ -44,12 +44,12 @@ not-null test is a warning rather than an error because coverage is incomplete b
   4.9.
 - **Ratings use two scales.** `rating_100` is 0–100 and is the authoritative one.
   `star_rating` is 0–5, derived as `rating_100 / 20` where the source did not supply it. The
-  factor of exactly 20 is measured across the 708 rows that arrived carrying
+  factor of exactly 20 is measured across the 710 rows that arrived carrying
   both values, not assumed.
-- **"Rewatches" and "returns" are different counts.** 223 rows are flagged
+- **"Rewatches" and "returns" are different counts.** 224 rows are flagged
   as rewatches, but 88 of those are films whose first viewing predates the
-  dataset, so they appear only once. Counting actual return visits gives 136 returns
-  across 91 films.
+  dataset, so they appear only once. Counting actual return visits gives 137 returns
+  across 92 films.
 - **Franchises are curated, not inferred.** The `franchise_mapping()` macro rolls TMDB
   collections up into umbrella franchises (the MCU, for instance) by collection, by
   `tmdb_id`, or by director.
