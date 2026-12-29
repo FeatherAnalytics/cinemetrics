@@ -7,7 +7,7 @@
 
 This is the dbt layer behind [featheranalytics.dev/cinemetrics](https://featheranalytics.dev/cinemetrics),
 a personal film analytics dashboard built from eight years of Letterboxd watch
-history: 839 viewings of 702 films.
+history: 835 viewings of 698 films.
 
 ## How to read this
 
@@ -40,7 +40,7 @@ not-null test is a warning rather than an error because coverage is incomplete b
   (imported from a spreadsheet) never recorded either field. `liked` is NULL for those;
   `is_rewatch` is stored as `false`, which is *not* the same as "was a first viewing". Filter on
   `liked is not null` to isolate rows that actually recorded these fields — otherwise the
-  affection rate is understated by 7.1 points and the rewatch rate by
+  affection rate is understated by 7.2 points and the rewatch rate by
   4.9.
 - **Ratings use two scales.** `rating_100` is 0–100 and is the authoritative one.
   `star_rating` is 0–5, derived as `rating_100 / 20` where the source did not supply it. The

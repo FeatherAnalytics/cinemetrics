@@ -2,7 +2,9 @@ version: 2
 
 models:
   - name: stg_film_log
-    description: One watch per row from the ratings log seed; rating on a 0-100 scale.
+    description: >
+      One feature-film watch per row from the ratings log seed; rating on a 0-100 scale.
+      Films of 40 minutes or less are left out here, so no mart or chart counts them.
     columns:
       - name: tmdb_id
         description: TMDB film identifier — the primary film key.

@@ -26,3 +26,8 @@ select
     try_cast(liked as boolean)          as liked
 from {{ ref('film_log') }}
 where tmdb_id is not null
+  -- Features only: the Academy counts 40 minutes or less as a short. The seed keeps
+  -- the watch, and a film with no known runtime stays in.
+  and try_cast(tmdb_id as integer) not in (
+      select tmdb_id from {{ ref('stg_film_enrichment') }} where runtime_min <= 40
+  )
