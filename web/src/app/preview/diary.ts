@@ -4,42 +4,20 @@ export type Title = Pick<Film, "tmdb_id" | "title" | "year" | "poster" | "slice"
 type Entry = Pick<Watch, "tmdb_id" | "date" | "rating">;
 type Log = { films: (Title & Pick<Film, "genres">)[]; watches: Entry[] };
 type Tally = { horror: number; total: number };
-export type Period = { start: number; end: number; october: Tally; other: Tally };
 type Screening = { film: Title; horror: boolean; date: string; rating: number | null };
-export type Month = { year: number; days: Screening[][]; activeDays: number; october: Tally };
+export type Month = { year: number; days: Screening[][]; activeDays: number; october: Tally; other: Tally };
 
 function tally(rows: Screening[]): Tally {
   return { horror: rows.filter(w => w.horror).length, total: rows.length };
 }
 
-function summarize(rows: Period[]): Period {
+function summarize(rows: Month[]) {
   function sum(key: "october" | "other") {
     return rows.reduce((acc, row) => ({
       horror: acc.horror + row[key].horror, total: acc.total + row[key].total,
     }), { horror: 0, total: 0 });
   }
-  return { start: rows[0].start, end: rows[rows.length - 1].end, october: sum("october"), other: sum("other") };
-}
-
-function strong({ october }: Period) {
-  return october.total > 0 && october.horror * 2 >= october.total;
-}
-
-function octoberHeadline(periods: Period[], months: Month[]) {
-  const [latest, prior, earlier] = periods.slice(-3).reverse();
-  const neutral = "October at the movies.";
-  if (!latest || latest.october.total < 5) return neutral;
-  if (!prior || prior.october.total < 5) {
-    return strong(latest) && latest.start < latest.end ? "October is horror season." : neutral;
-  }
-  if (strong(latest)) {
-    return earlier && strong(earlier) && earlier.october.total >= 5
-      ? "October horror is back." : "More horror in October.";
-  }
-  // A few watches on one weekend can't support a month-long habit.
-  const busy = months.some(m => m.year >= prior.start && m.year <= prior.end &&
-    m.days.filter(day => day.some(w => w.horror)).length >= 16);
-  return strong(prior) && busy ? "I used to watch horror all October." : neutral;
+  return { october: sum("october"), other: sum("other") };
 }
 
 function filmHistories(log: Map<Title, Screening[]>) {
@@ -49,7 +27,7 @@ function filmHistories(log: Map<Title, Screening[]>) {
     const last = scores[scores.length - 1];
     const peak = Math.max(...scores.slice(1, -1));
     return {
-      film, ratings, n: scores.length, first, last, peak,
+      film, ratings, n: scores.length,
       rise: last - first,
       fall: first - last,
       reversal: peak > first ? peak - last : 0,
@@ -63,8 +41,8 @@ function filmHistories(log: Map<Title, Screening[]>) {
     const pick = candidates[0];
     if (!pick || pick[role] <= 0) return [];
     candidates.shift();
-    const { film, ratings, first, last, peak, n } = pick;
-    return [{ film, ratings, first, last, peak, ratedCount: n, role }];
+    const { film, ratings } = pick;
+    return [{ film, ratings }];
   });
 }
 
@@ -79,7 +57,6 @@ export function buildDiary(data: Log) {
 
   // Use the diary's coverage, independent of the visitor's clock or time zone.
   const months: Month[] = [];
-  const periods: Period[] = [];
   const start = watches[0]?.date ?? "";
   const end = watches.at(-1)?.date ?? "";
   const startYear = Number(start.slice(0, 4));
@@ -92,14 +69,10 @@ export function buildDiary(data: Log) {
       if (w.date.slice(5, 7) === "10") days[Number(w.date.slice(8)) - 1].push(w);
       else other.push(w);
     }
-    const october = tally(days.flat());
-    months.push({ year, days, activeDays: days.filter(d => d.length).length, october });
-    const row = { start: year, end: year, october, other: tally(other) };
-    const last = periods[periods.length - 1];
-    // Match Spooktober's half-horror boundary, without bridging an empty October.
-    if (last?.october.total && october.total && strong(last) === strong(row)) {
-      periods[periods.length - 1] = summarize([last, row]);
-    } else periods.push(row);
+    months.push({
+      year, days, activeDays: days.filter(d => d.length).length,
+      october: tally(days.flat()), other: tally(other),
+    });
   }
 
   const fives = Array.from(log, ([film, rows]) => ({
@@ -113,8 +86,9 @@ export function buildDiary(data: Log) {
 
   return {
     mostWatched, cutoffTie, startYear, endYear,
-    slices: watches.map(w => w.film.slice), months, periods, overall: periods.length ? summarize(periods) : null,
-    headline: octoberHeadline(periods, months), histories: filmHistories(log), fives,
+    watches, filmCount: log.size, years: Array.from(byYear, ([year, rows]) => ({ year, count: rows.length })),
+    months, overall: months.length ? summarize(months) : null,
+    histories: filmHistories(log), fives,
   };
 }
 

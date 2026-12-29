@@ -15,7 +15,10 @@ describe("film diary", () => {
       watch(4, "2023-02-01"), watch(3, "2023-02-01"), watch(1, "2023-01-01"),
       watch(2, "2024-04-01"), watch(2, "2024-03-01", null),
     ];
-    const { mostWatched, cutoffTie } = buildDiary({ films, watches });
+    const { mostWatched, cutoffTie, filmCount, years, watches: ordered } = buildDiary({ films, watches });
+    expect(filmCount).toBe(4);
+    expect(years).toEqual([{ year: 2023, count: 3 }, { year: 2024, count: 2 }]);
+    expect(ordered.map(w => w.film.tmdb_id)).toEqual([1, 4, 3, 2, 2]);
     expect(mostWatched.map(row => row.film.year)).toEqual([2002, 2001, 2003]);
     expect(mostWatched[0].dates).toEqual(["2024-03-01", "2024-04-01"]);
     expect(cutoffTie).toBe(true);
@@ -24,13 +27,14 @@ describe("film diary", () => {
   it("keeps an unfinished October out of the comparison until the log reaches month end", () => {
     const october = (year: number, id: number, days = 6) =>
       Array.from({ length: days }, (_, i) => watch(id, year + "-10-" + String(i + 1).padStart(2, "0")));
-    const log = [...october(2022, 1, 20), ...october(2023, 2), ...october(2024, 1)];
+    const log = [
+      watch(1, "2021-03-01"), ...october(2021, 1), ...october(2022, 1, 20), ...october(2023, 2), ...october(2024, 1),
+    ];
     const before = buildDiary({ films, watches: log });
-    expect(before.headline).toContain("used to");
-    expect(before.periods.map(p => p.october.horror)).toEqual([20, 0]);
+    expect(before.months.map(p => p.october.horror)).toEqual([6, 20, 0]);
     const after = buildDiary({ films, watches: [...log, watch(2, "2024-11-01")] });
-    expect(after.headline).toContain("back");
-    expect(after.periods.map(p => p.october.horror)).toEqual([20, 0, 6]);
+    expect(after.months.map(p => p.october.horror)).toEqual([6, 20, 0, 6]);
+    expect(after.overall).toMatchObject({ october: { horror: 32, total: 38 }, other: { horror: 1, total: 2 } });
   });
 
   it("breaks ties by rated watches then ID and never gives a film two roles", () => {

@@ -1,107 +1,109 @@
-import { useState } from "react";
-import type { Diary, Period } from "./diary";
+import { useRef, useState } from "react";
+import type { Diary, Month } from "./diary";
 import { sliceStops } from "@/lib/posterSlice";
+import { wrapTab } from "@/lib/dialog";
+import { Octobers } from "./Octobers";
+import { PosterStrip } from "./Strip";
 import s from "./preview.module.css";
 
-function Switch({ options, second, change }: {
-  options: [string, string]; second: boolean; change: (value: boolean) => void;
-}) {
-  return (
-    <div className={s.switch}>
-      {options.map((label, i) => (
-        <label key={label}>
-          <input type="radio" name={options[0]} checked={second === Boolean(i)} onChange={() => change(Boolean(i))} />
-          {label}
-        </label>
-      ))}
-    </div>
-  );
-}
-
 function FiveStars({ fives }: Pick<Diary, "fives">) {
-  const [films, setFilms] = useState(false);
-  const total = fives.reduce((sum, group) => sum + group.count, 0);
-  const count = films ? fives.length : total;
-  const unit = films ? (count === 1 ? "film" : "films") : (count === 1 ? "watch" : "watches");
+  const [watches, setWatches] = useState(false);
+  const strips = watches ? fives.flatMap(group => Array.from({ length: group.count }, () => group)) : fives;
+  const count = strips.length;
+  const unit = watches ? (count === 1 ? "watch" : "watches") : (count === 1 ? "film" : "films");
   return (
-    <fieldset>
-      <legend>How many five-star films?</legend>
-      <Switch options={["Count watches", "Count films"]} second={films} change={setFilms} />
+    <section className={s.fives}>
+      <h2 id="five-stars">How many five-star films?</h2>
+      <div className={s.switch} role="radiogroup" aria-labelledby="five-stars">
+        {["Count films", "Count watches"].map((label, i) => (
+          <label key={label}>
+            <input type="radio" name="count" checked={watches === Boolean(i)} onChange={() => setWatches(Boolean(i))} />
+            {label}
+          </label>
+        ))}
+      </div>
       <p className={s.result} aria-live="polite" aria-atomic="true">
         <strong>{count}</strong> {unit}
       </p>
-      <div className={s.strips} aria-hidden="true">
-        {fives.map(({ film, count }) => {
-          const stops = sliceStops(film.slice);
-          const background = stops.length ? "linear-gradient(" + stops.join(",") + ")" : "var(--muted)";
-          return (
-            <div key={film.tmdb_id} style={{ flexGrow: films ? 1 : count }}>
-              {Array.from({ length: count }, (_, i) => (
-                <i key={i} style={{ background, flexGrow: films && i > 0 ? 0 : 1 }} />
-              ))}
-            </div>
-          );
-        })}
-      </div>
-      <p>Each strip comes from a poster. {total === fives.length
-        ? "No film earned five stars twice."
-        : "Counting films brings repeat five-star ratings together."}</p>
-    </fieldset>
-  );
-}
-
-function share(row: Period["october"]) {
-  return row.total ? Math.round(100 * row.horror / row.total) : null;
-}
-
-function gapChange(periods: Period[]) {
-  if (periods.length !== 2) return null;
-  const [before, after] = periods.map(p => p.october.total >= 5 && p.other.total >= 5
-    ? Math.round(100 * Math.abs(p.october.horror / p.october.total - p.other.horror / p.other.total))
-    : null);
-  if (before == null || after == null || before === after) return null;
-  const verb = after < before ? "narrowed" : "widened";
-  return `The gap ${verb} from ${before} to ${after} percentage ${after === 1 ? "point" : "points"}.`;
-}
-
-function Season({ overall, periods }: { overall: Period; periods: Period[] }) {
-  const [split, setSplit] = useState(false);
-  const change = split ? gapChange(periods) : null;
-  return (
-    <fieldset>
-      <legend>Is October really horror season?</legend>
-      {periods.length > 1 && <Switch options={["All years", "By period"]} second={split} change={setSplit} />}
-      <div aria-live="polite" aria-atomic="true">
-        {(split ? periods : [overall]).map(period => (
-          <div className={s.period} key={period.start}>
-            <strong>{period.start}{period.start !== period.end && "–" + period.end}</strong>
-            {([period.october, period.other]).map((row, i) => {
-              const pct = share(row);
-              return (
-                <div key={i} className={s.bar}>
-                  <span>{i ? "Other months" : "October"}</span>
-                  <div aria-hidden="true"><i style={{ width: (pct ?? 0) + "%" }} /></div>
-                  {pct == null ? "No watches" : <span>{row.horror}/{row.total} <b>{pct}%</b></span>}
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <p>Share of watches tagged Horror. {change ?? "Years are grouped by whether horror accounted for at least half of October’s watches."}</p>
-    </fieldset>
-  );
-}
-
-export function Lessons({ fives, overall, periods }: Pick<Diary, "fives" | "overall" | "periods">) {
-  if (!fives.length && !overall) return null;
-  return (
-    <section className={s.lessons}>
-      <h2>Behind the numbers</h2>
-      <div>
-        {fives.length > 0 && <FiveStars fives={fives} />}
-        {overall && <Season overall={overall} periods={periods} />}
-      </div>
+      <PosterStrip label={"Five-star " + unit} items={strips} caption={i => {
+        const n = strips[i].count;
+        return n + " five-star " + (n === 1 ? "watch" : "watches");
+      }}>
+        <div className={s.strips} aria-hidden="true">
+          {fives.flatMap(({ film, count }) => {
+            const stops = sliceStops(film.slice);
+            const background = stops.length ? "linear-gradient(" + stops.join(",") + ")" : "var(--muted)";
+            return Array.from({ length: count }, (_, i) => (
+              <i key={film.tmdb_id + "-" + i} style={{ background, flexGrow: watches || !i ? 1 : 0 }} />
+            ));
+          })}
+        </div>
+      </PosterStrip>
     </section>
+  );
+}
+
+function Share({ horror, total }: Month["october"]) {
+  if (!total) return <td>No watches</td>;
+  const pct = Math.round(100 * horror / total);
+  return (
+    <td>
+      <div className={s.share}>
+        <span className={s.rail} aria-hidden="true">
+          <i style={{ left: pct + "%", width: 4 + Math.sqrt(total) }} />
+        </span>
+        <span>{horror}/{total} <b>{pct}%</b></span>
+      </div>
+    </td>
+  );
+}
+
+export function Lessons({ fives, overall, months }: Pick<Diary, "fives" | "overall" | "months">) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selected, setSelected] = useState<Month | null>(null);
+  return (
+    <>
+      {fives.length > 0 && <FiveStars fives={fives} />}
+      {overall && (
+        <section className={s.season}>
+          <h2>Is October really horror season?</h2>
+          <p>The dots show the share of watches tagged Horror. Larger dots mean more watches. Choose a year to compare calendars.</p>
+          <table aria-label="Share of watches tagged Horror">
+            <thead><tr><th>Year</th><th>October</th><th>Other months</th></tr></thead>
+            <tbody>
+              {months.map(month => (
+                <tr key={month.year}>
+                  <th scope="row">
+                    <button aria-label={"Open October " + month.year + " calendar"} aria-haspopup="dialog"
+                      onClick={e => {
+                        e.currentTarget.focus();
+                        setSelected(month);
+                        dialog.current?.showModal();
+                      }}>
+                      {month.year} <span aria-hidden="true">↗</span>
+                    </button>
+                  </th>
+                  <Share {...month.october} />
+                  <Share {...month.other} />
+                </tr>
+              ))}
+              <tr>
+                <th scope="row">All years</th>
+                <Share {...overall.october} />
+                <Share {...overall.other} />
+              </tr>
+            </tbody>
+          </table>
+          <dialog ref={dialog} className={s.dialog} aria-labelledby="calendar-title"
+            onKeyDown={wrapTab} onClose={() => setSelected(null)}>
+            <div className={s.heading}>
+              <h3 id="calendar-title">October calendars</h3>
+              <button onClick={() => dialog.current?.close()}>Close <span aria-hidden="true">×</span></button>
+            </div>
+            {selected && <Octobers months={months} initial={selected} />}
+          </dialog>
+        </section>
+      )}
+    </>
   );
 }

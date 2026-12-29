@@ -73,19 +73,16 @@ function Calendar({ month, years, side, selected, changeYear, select }: {
   );
 }
 
-export function Octobers({ months }: { months: Month[] }) {
+export function Octobers({ months, initial }: { months: Month[]; initial: Month }) {
   const latest = months[months.length - 1];
   const peak = months.reduce((a, b) => a.activeDays > b.activeDays ? a : b);
-  const [pair, setPair] = useState(peak === latest ? months.slice(-2) : [peak, latest]);
+  const other = initial !== peak ? peak : initial !== latest ? latest : months.at(-2);
+  const [pair, setPair] = useState(other ? [initial, other] : [initial]);
   const [selection, setSelection] = useState({ side: 0, day: firstDay(pair[0]) });
   const current = pair[selection.side];
   const selected = current.days[selection.day];
   return (
-    <section aria-label="October calendars">
-      <p className={s.intro}>
-        Films were logged on {pair.map(m => (m.activeDays === 31 ? "all 31 days" :
-          m.activeDays + (m.activeDays === 1 ? " day" : " days")) + " in October " + m.year).join(" and on ")}.
-      </p>
+    <>
       <div className={s.calendars}>
         {pair.map((month, i) => (
           <Calendar key={i} month={month} years={months.map(m => m.year)}
@@ -103,7 +100,7 @@ export function Octobers({ months }: { months: Month[] }) {
         <span>Pick a day to see the films.</span>
       </div>
       <div className={s.detail} aria-live="polite" aria-atomic="true">
-        <h2>October {selection.day + 1}, {current.year}</h2>
+        <h4>October {selection.day + 1}, {current.year}</h4>
         {!selected.length && <p>No watches logged.</p>}
         {selected.map(({ film, rating, horror }, i) => (
           <div key={film.tmdb_id + "-" + i} className={s.screening}>
@@ -115,6 +112,6 @@ export function Octobers({ months }: { months: Month[] }) {
           </div>
         ))}
       </div>
-    </section>
+    </>
   );
 }
