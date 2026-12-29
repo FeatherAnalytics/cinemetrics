@@ -40,6 +40,12 @@ Personal film analytics pipeline: Letterboxd watch history → dbt/DuckDB → Ne
   `.gitattributes` checks seeds out as LF. Mixing the two makes DuckDB's sniffer fail
   the dbt build (`Error when sniffing file`). This bug recurred for months because it
   only appeared after new rows were appended to a clean checkout.
+- **Shorts are logged but not counted.** `stg_film_log` drops films of 40 minutes or less, so
+  no mart, chart or embedding sees them. The seed keeps the rows.
+- **Tests never assert a figure or a finding from the published data.** The nightly appends to
+  it and a red test blocks the deploy, so `expect(x).toBe("1.12")` takes the site offline for
+  updates the next time I watch something. Recompute the expectation from the payload, or pass
+  the component fixed inputs and check both wordings.
 - **Three-state `liked`**: `true`/`false`/NULL, where NULL means *unknown* (the 129
   pre-Letterboxd rows), not "not liked". Always filter `liked is not null` before
   computing an affection rate — collapsing them understates it by ~7.5 points.

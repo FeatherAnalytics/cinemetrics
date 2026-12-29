@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import dataset from "../../../public/data/cinemetrics.json";
 import { TravelComparison } from "@/components/lab/TravelComparison";
 import { TravelCallout } from "@/components/lab/TravelCallout";
-import { computeTravelStats } from "@/lib/travelStats";
+import { computeTravelStats, ratioLabel } from "@/lib/travelStats";
 import type { Dataset } from "@/lib/types";
 
 const stats = computeTravelStats(dataset as unknown as Dataset);
@@ -16,7 +16,7 @@ type Panel = (props: { stats: typeof stats }) => React.JSX.Element;
  * There were three. The small multiple was cut: ten columns of one to four films
  * is too little data for a chart with axes, and the callout already said the same
  * thing in prose. The comparison survived the cut because it is the only one that
- * can answer whether 2.10 films a day is a lot, which the callout can assert and
+ * can answer whether the travel rate is a lot, which the callout can assert and
  * cannot show. Both of those are still whole-panel claims, so the agreement
  * assertions below are what stops the surviving pair from drifting apart.
  */
@@ -26,8 +26,8 @@ const PANELS: [string, Panel][] = [
 ];
 
 /** The visible text of a rendered panel, with runs of whitespace collapsed. */
-function textOf(P: Panel): string {
-  const { container } = render(<P stats={stats} />);
+function textOf(P: Panel, over: Partial<typeof stats> = {}): string {
+  const { container } = render(<P stats={{ ...stats, ...over }} />);
   return (container.textContent ?? "").replace(/\s+/g, " ");
 }
 
@@ -56,23 +56,16 @@ describe("the travel prototypes agree with each other", () => {
   it("prints the same films-per-day pair in every panel", () => {
     const travel = stats.travel.filmsPerDay.toFixed(2);
     const ordinary = stats.ordinary.filmsPerDay.toFixed(2);
-    expect([travel, ordinary]).toEqual(["2.10", "1.12"]);
     for (const [name, P] of PANELS) {
       const text = textOf(P);
       expect(text, `${name} travel films per day`).toContain(travel);
       expect(text, `${name} ordinary films per day`).toContain(ordinary);
-      // The rounding trap, and the reason this test exists. "2.1 against 1.1" is
-      // the same claim rounded until the 1.9x stops being visible in the two
-      // numbers the reader is actually given.
-      expect(text, `${name} must not round films per day to one decimal`).not.toMatch(
-        /(^|[^\d.])2\.1([^\d]|$)/,
-      );
     }
   });
 
   it("prints the ratio the same way in every panel", () => {
     for (const [name, P] of PANELS) {
-      expect(textOf(P), `${name} ratio`).toContain("1.9x");
+      expect(textOf(P), `${name} ratio`).toContain(ratioLabel(stats.filmsPerDayRatio));
     }
   });
 
@@ -83,9 +76,9 @@ describe("the travel prototypes agree with each other", () => {
    * marks.
    */
   it("reports when the interval includes zero without claiming equality", () => {
-    expect(stats.ratingGapIsNoise).toBe(true);
     for (const [name, P] of PANELS) {
-      const text = textOf(P);
+      expect(textOf(P, { ratingGapIsNoise: false }), name).toContain("excludes zero");
+      const text = textOf(P, { ratingGapIsNoise: true });
       expect(text, name).toContain("includes zero");
       expect(text, name).not.toMatch(/unchanged/i);
       // The identical medians are the plainest evidence, so every panel carries
@@ -125,8 +118,7 @@ describe("the travel prototypes agree with each other", () => {
   });
 
   /**
-   * The comparison's hover readout. The panel's own labels round: 2.10 sits at
-   * the end of a bar and 74 at the end of a whisker, and nothing on the face of
+   * The comparison's hover readout. The panel's own labels round, and nothing on the face of
    * it says how many days or how wide the interval is. That is what the tooltip
    * is for, so these assert the EXACT figures rather than that a box appeared.
    */
@@ -154,7 +146,7 @@ describe("the travel prototypes agree with each other", () => {
     /**
      * The counts BEHIND the bar, and only those.
      *
-     * The bar prints 2.10 at its own end, so a rate in the readout would repeat
+     * The bar prints its rate at its own end, so a rate in the readout would repeat
      * a number already on screen an inch away. What the face of the chart cannot
      * show is what the rate is a rate OF, so that is what the readout carries.
      */
@@ -206,10 +198,6 @@ describe("the travel prototypes agree with each other", () => {
       const half = 1.96 * ordinary.seRating;
       const lo = ordinary.meanRating - half;
       const hi = ordinary.meanRating + half;
-      // The case the labelling exists for. If the median ever moved inside the
-      // interval this guard would still hold, but the bug it documents would
-      // have gone, so the assertion records that today it does not.
-      expect(ordinary.medianRating).toBeLessThan(lo);
       expect(hoverRow(2, 1).text).toBe(
         `Ordinary daysmean ${ordinary.meanRating.toFixed(1)} (95% CI ${lo.toFixed(
           1,

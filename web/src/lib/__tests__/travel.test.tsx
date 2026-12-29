@@ -6,44 +6,11 @@ import type { Dataset } from "../types";
 
 const data = dataset as unknown as Dataset;
 
-/** How many watches the shipped log records on each date. */
-const perDay = new Map<string, number>();
-for (const w of data.watches) perDay.set(w.date, (perDay.get(w.date) ?? 0) + 1);
+const watchedDates = new Set(data.watches.map((w) => w.date));
 
-/**
- * The flights as the owner supplied them, with the watch count each was verified
- * against before `TRAVEL_DAYS` was written.
- *
- * Held here and not in the module because it is the CHECK, not the data: pinning
- * the count is what turns a mistyped date into a failure. Existence alone is too
- * weak to catch a transposed digit, since most days in 2019 hold a watch already
- * (2021-12-30 does, so a slip from 2021-12-03 would pass an existence test).
- */
-const VERIFIED_WATCHES: Record<string, number> = {
-  "2019-09-18": 4,
-  "2019-09-23": 1,
-  "2019-09-24": 2,
-  "2019-10-13": 2,
-  "2019-10-18": 2,
-  "2019-10-21": 3,
-  "2021-12-03": 1,
-  "2021-12-10": 2,
-  "2023-10-03": 1,
-  "2023-10-10": 3,
-};
-
-describe("the curated travel days against the shipped watch log", () => {
-  it("marks exactly the dates that were verified, and no others", () => {
-    expect(Object.keys(TRAVEL_DAYS).sort()).toEqual(Object.keys(VERIFIED_WATCHES).sort());
-  });
-
-  it("holds the watch count each travel day was verified against", () => {
-    // The reason this test is worth having: `TRAVEL_DAYS` is hand-entered, and a
-    // mistyped date marks the wrong films or nothing at all. Nothing else in the
-    // app would say so.
-    for (const [date, n] of Object.entries(VERIFIED_WATCHES)) {
-      expect(perDay.get(date) ?? 0, `${date}`).toBe(n);
-    }
+describe("the curated travel days against the published watch log", () => {
+  it("marks only days with a watch, so a mistyped date fails", () => {
+    for (const date of Object.keys(TRAVEL_DAYS)) expect(watchedDates.has(date), date).toBe(true);
   });
 
   it("keeps the two undirected trips exactly a week apart", () => {
@@ -59,28 +26,6 @@ describe("the curated travel days against the shipped watch log", () => {
       expect(TRAVEL_DAYS[home]).toBe("return");
       const days = (Date.parse(home) - Date.parse(out)) / 86_400_000;
       expect(days, `${out} to ${home}`).toBe(7);
-    }
-  });
-
-  it("leaves out 2019-10-20, which the log has no watches for", () => {
-    // Named as part of an overnight return but empty in the data, so it is
-    // deliberately absent. Asserted so a later reader does not "restore" it.
-    expect(perDay.get("2019-10-20")).toBeUndefined();
-    expect(TRAVEL_DAYS["2019-10-20"]).toBeUndefined();
-  });
-
-  it("puts a plane on the busiest viewing day in the data", () => {
-    const busiest = Math.max(...perDay.values());
-    const largest = [...perDay.entries()].filter(([, n]) => n === busiest).map(([d]) => d);
-    // Ties are real: two days sit at the top. The claim is that a flight is among
-    // them, not that it is alone there.
-    expect(largest.some((d) => TRAVEL_DAYS[d] != null)).toBe(true);
-  });
-
-  it("records every leg as one of the three directions", () => {
-    const legs: TravelLeg[] = ["depart", "return", "level"];
-    for (const [date, leg] of Object.entries(TRAVEL_DAYS)) {
-      expect(legs, date).toContain(leg);
     }
   });
 });

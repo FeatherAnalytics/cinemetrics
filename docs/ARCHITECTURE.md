@@ -123,6 +123,7 @@ flowchart LR
   stg_candidate_enrichment --> dim_watchlist
   stg_film_enrichment --> dim_film
   stg_film_enrichment --> dim_watchlist
+  stg_film_enrichment --> stg_film_log
   stg_film_log --> dim_film
   stg_film_log --> fct_watches
   stg_poster_overrides --> dim_film
@@ -134,7 +135,7 @@ flowchart LR
 
 [`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) builds a one-time snapshot from the Letterboxd export. It flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). Only the WL badge on recommendation cards uses it. The nightly pipeline does not sync the list with Letterboxd.
 
-Current scale: <!--stat:watches-->839<!--/stat--> watches, <!--stat:films-->702<!--/stat--> films, <!--stat:candidates-->76,455<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
+Current scale: <!--stat:watches-->835<!--/stat--> watches, <!--stat:films-->698<!--/stat--> films, <!--stat:candidates-->76,455<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
 
 Those figures are generated — see [Keeping the figures honest](#keeping-the-figures-honest). The
 dashboard header and the share card derive their own counts separately at build time, from
@@ -184,7 +185,7 @@ Two rules protect this:
 recorded them. `liked` is stored as a nullable boolean, so the unknowns are NULL. `is_rewatch` is
 stored as `false` for those rows, which is *not* the same as "was a first viewing". Filter on
 `liked is not null` to isolate the rows that actually recorded either field. Ignoring this
-understates the affection rate by <!--stat:affection_delta-->7.1<!--/stat--> points and the
+understates the affection rate by <!--stat:affection_delta-->7.2<!--/stat--> points and the
 rewatch rate by <!--stat:rewatch_delta-->4.9<!--/stat--> points.
 
 The derivation and its reasoning live in
@@ -402,6 +403,7 @@ flowchart LR
   stg_candidate_enrichment --> dim_watchlist
   stg_film_enrichment --> dim_film
   stg_film_enrichment --> dim_watchlist
+  stg_film_enrichment --> stg_film_log
   stg_film_log --> dim_film
   stg_film_log --> fct_watches
   stg_poster_overrides --> dim_film

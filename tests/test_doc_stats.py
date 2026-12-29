@@ -87,7 +87,7 @@ def test_generated_overview_carries_no_markers() -> None:
 def test_sheet_era_rows_are_the_unknown_liked_rows(stats: dict[str, str]) -> None:
     """The pre-Letterboxd import is identified by `liked is null`, which is what
     makes `liked is not null` the filter for "rows that recorded these fields"."""
-    assert as_int(stats, "sheet_era") == 129
+    assert 0 < as_int(stats, "sheet_era") < as_int(stats, "watches")
 
 
 def test_returns_exceed_the_films_they_belong_to(stats: dict[str, str]) -> None:

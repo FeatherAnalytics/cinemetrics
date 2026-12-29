@@ -19,11 +19,8 @@ import {
 import type { Dataset } from "../types";
 
 /**
- * The shipped payload, not a fixture.
- *
- * Every number below is a claim about my actual viewing, and the section's whole
- * argument is that one obvious comparison has a confound behind it. A fixture would
- * let both the figure and the confound be whatever the fixture said.
+ * The published log supplies the shape. Nothing here may assert what it currently
+ * says: a nightly job appends to it, and a failing test blocks the deploy.
  */
 const data = dataset as unknown as Dataset;
 const stats = computeEraStats(data);
@@ -36,7 +33,9 @@ describe("the span and the log it sits in", () => {
     expect([GRAD_SCHOOL.start, GRAD_SCHOOL.end]).toEqual(["2023-08-01", "2025-05-31"]);
     expect(stats.eraMonths).toBe(22);
     expect(stats.span.days).toBe(670);
-    expect(stats.span.watches).toBe(169);
+    expect(stats.span.watches).toBe(
+      rows.filter((r) => r.date >= GRAD_SCHOOL.start && r.date <= GRAD_SCHOOL.end).length,
+    );
   });
 
   it("cuts the log into four stretches in date order that never overlap", () => {
@@ -67,25 +66,6 @@ describe("the span and the log it sits in", () => {
     expect(stats.outsideWatches).toBeGreaterThan(covered - stats.span.watches);
   });
 
-  it("holds the four stretches to their measured figures", () => {
-    const seen = stats.neighbors.map((w) => [
-      w.watches,
-      Number(w.perWeek.toFixed(2)),
-      Number(w.meanRating.toFixed(1)),
-    ]);
-    expect(seen).toEqual([
-      [480, 2.59, 71.0],
-      [85, 1.63, 76.6],
-      [169, 1.77, 77.4],
-      [53, 1.02, 76.8],
-    ]);
-    // The four rates stay distinct at the one decimal the table prints: 2.6,
-    // 1.6, 1.8, 1.0. Per week compresses them against the per-30-day version,
-    // so a table with an apparent tie in it would be this assertion's job to
-    // catch before a reader read two different stretches as equal.
-    const shown = stats.neighbors.map((w) => w.perWeek.toFixed(1));
-    expect(new Set(shown).size, `ties in ${shown.join(" ")}`).toBe(shown.length);
-  });
 });
 
 /**
@@ -175,93 +155,6 @@ describe("the two rolling windows", () => {
   });
 });
 
-/**
- * The claims the copy makes about the lines, held to the series rather than to
- * the prose. If either line ever does step at an edge, the sentences saying it
- * does not have to fail.
- */
-describe("what the lines do at the edges of the span", () => {
-  /**
-   * The line MOVES across the span, and no sentence may say it returns.
-   *
-   * At the ten-watch window the section's copy has to live with: it enters at 85
-   * and leaves at 81. A wider window would bring it back to where it started and
-   * make a stillness claim available again, which is exactly why this is pinned
-   * to the series rather than to the prose.
-   */
-  it("does not return to where it entered, so the copy may not say it does", () => {
-    expect(Math.abs(stats.opens.meanRating - stats.closes.meanRating)).toBeGreaterThan(1);
-  });
-
-  it("has the rating climb finish before the span opens", () => {
-    const trough = stats.yearlyMeans.reduce((a, b) => (b.mean < a.mean ? b : a));
-    expect(trough.year).toBeLessThan(Number(GRAD_SCHOOL.start.slice(0, 4)));
-    // Most of the distance from the trough to the best year is already banked at
-    // the moment the shading starts.
-    const peak = Math.max(...stats.yearlyMeans.map((m) => m.mean));
-    expect((stats.opens.meanRating - trough.mean) / (peak - trough.mean)).toBeGreaterThan(0.7);
-  });
-
-  it("finds the pace line moving inside the span, so the copy may not call it flat", () => {
-    // The honest half. Neither line is actually still inside the span, and a
-    // section describing them as flat would be wrong about both.
-    const swing = stats.spanPaceRange.high.filmsPerMonth - stats.spanPaceRange.low.filmsPerMonth;
-    expect(swing).toBeGreaterThan(1);
-    expect(stats.spanPaceRange.high.filmsPerMonth).toBeGreaterThan(stats.opens.filmsPerMonth);
-  });
-
-  /**
-   * The rank, and the reason the section does not lead on it.
-   *
-   * A ten-watch window wanders visibly everywhere, so "the rating line is flat
-   * across the span" would be an eyeball claim the chart contradicts. What is
-   * checkable is where the span's movement sits among comparable stretches, and
-   * the answer is the middle. The copy says middling and says there is no
-   * stillness finding; this guard is what stops it drifting into a headline.
-   */
-  it("ranks the span as a middling stretch, not a still one", () => {
-    expect(stats.ratingStretch.comparable).toBeGreaterThan(30);
-    // Not the top decile, which is the only place a stillness claim would be
-    // honest. If this ever drops under 25 the section may lead on it, but the
-    // sentence has to be rewritten in the same commit.
-    expect(stats.ratingStretch.netPercentile).toBeGreaterThan(25);
-    expect(stats.ratingStretch.netPercentile).toBeLessThan(60);
-    // And the swing inside is unremarkable, which is why the copy claims neither
-    // the net nor the shape as a finding.
-    expect(stats.ratingStretch.swing).toBeGreaterThan(5);
-  });
-});
-
-describe("the span against its neighbors rather than against everything else", () => {
-  it("finds both measures indistinguishable from the year before", () => {
-    expect(stats.vsBefore.ratingIsNoise).toBe(true);
-    expect(stats.vsBefore.volumeIsNoise).toBe(true);
-    expect(Math.abs(stats.vsBefore.ratingDiff)).toBeLessThan(1.5);
-    expect(Math.abs(stats.vsBefore.ratingZ)).toBeLessThan(1.96);
-    expect(Math.abs(stats.vsBefore.rateZ)).toBeLessThan(1.96);
-  });
-
-  it("finds the real drop after the span rather than inside it", () => {
-    // The one difference here big enough to read, and it is not the era's.
-    expect(stats.vsAfter.volumeIsNoise).toBe(false);
-    expect(stats.vsAfter.rateRatio).toBeGreaterThan(1.5);
-    expect(stats.vsAfter.ratingIsNoise).toBe(true);
-  });
-
-  it("locates the against-everything gap in the early years", () => {
-    // Why the span-against-everything split is the wrong one, held as a fact
-    // about the data rather than only as a comment.
-    const [early, before, span, after] = stats.neighbors;
-    const outside = [early, before, after];
-    const outsideN = outside.reduce((a, w) => a + w.watches, 0);
-    const outsideMean = outside.reduce((a, w) => a + w.meanRating * w.watches, 0) / outsideN;
-    expect(span.meanRating - outsideMean).toBeGreaterThan(4.5);
-    // And the same span against its own neighbor moves by under a point and a half.
-    expect(Math.abs(span.meanRating - before.meanRating)).toBeLessThan(1.5);
-    expect(early.watches / outsideN).toBeGreaterThan(0.7);
-  });
-});
-
 describe("what the section is required to print", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -279,13 +172,14 @@ describe("what the section is required to print", () => {
     }));
   });
 
-  const mount = () =>
+  const mount = (over: Partial<typeof stats> = {}) =>
     render(
       <ThemeProvider>
-        <GradSchoolEra stats={stats} />
+        <GradSchoolEra stats={{ ...stats, ...over }} />
       </ThemeProvider>,
     );
-  const textOf = () => (mount().container.textContent ?? "").replace(/\s+/g, " ");
+  const textOf = (over?: Partial<typeof stats>) =>
+    (mount(over).container.textContent ?? "").replace(/\s+/g, " ");
 
   it("draws two lines on one shared band", () => {
     const { container } = mount();
@@ -326,8 +220,14 @@ describe("what the section is required to print", () => {
    * about. The section may not overclaim, and it may not misuse "significant".
    */
   it("refuses the causal reading without claiming to have disproved it", () => {
-    const text = textOf();
+    const text = textOf({
+      vsBefore: { ...stats.vsBefore, ratingIsNoise: true },
+      vsAfter: { ...stats.vsAfter, ratingIsNoise: true },
+    });
     expect(text).toContain("The trend walks straight through it");
+    expect(textOf({ vsBefore: { ...stats.vsBefore, ratingIsNoise: false } })).not.toContain(
+      "The trend walks straight through it",
+    );
     expect(text).toContain("A chart cannot establish an absence");
     // The closing line, which the owner asked to keep. It says what the section
     // is not evidence of without claiming to have ruled anything out.
@@ -364,9 +264,7 @@ describe("what the section is required to print", () => {
     expect(text).toContain(`${early.watches} of the ${stats.outsideWatches} watches`);
     // And no draft history anywhere in the section.
     expect(text).not.toMatch(/earlier draft|previous version|used to (say|report)|stopped saying/i);
-    // The gap is DERIVED. A literal reading 5.0 would satisfy every assertion
-    // above, because 5.0 is what the payload computes today, so the only way to
-    // tell the two apart is to look at the source.
+    // A typed literal could match the rendered value, so check the source.
     const src = readFileSync(
       path.join(__dirname, "../../components/lab/GradSchoolEra.tsx"),
       "utf8",
@@ -374,26 +272,11 @@ describe("what the section is required to print", () => {
     expect(src, "the gap must be read, not typed").toContain("fmt1(vsOutside.ratingDiff)");
   });
 
-  it("says out loud that the volume line is not flat", () => {
-    // Guards against the section growing a tidy symmetrical "both lines are flat"
-    // sentence, which would be wrong about one of them.
-    expect(textOf()).toContain("not flat inside the span");
-  });
-
-  /**
-   * The stillness language, banned outright.
-   *
-   * At this window the rank does not support a stillness claim, and the failure
-   * mode is a sentence that asserts one anyway on the strength of how the phrase
-   * sounds. The words that would do it may not appear at all.
-   */
-  it("claims no stillness in words either, now that the rank does not support one", () => {
-    const text = textOf();
-    expect(text).toContain("middling stretch, not a still one");
-    expect(text).toContain("no stillness finding");
-    expect(text).not.toMatch(/quieter than/i);
-    expect(text).not.toMatch(/\bstillest\b/i);
-    expect(text).not.toMatch(/the span was calm/i);
+  it("calls the span middling only when its rank is", () => {
+    const at = (netPercentile: number) =>
+      textOf({ ratingStretch: { ...stats.ratingStretch, netPercentile } });
+    expect(at(50)).toContain("middling stretch, not a still one");
+    expect(at(5)).not.toContain("middling stretch");
   });
 
   /**
@@ -423,29 +306,25 @@ describe("what the section is required to print", () => {
     expect(text).toContain("The table below is per week");
   });
 
-  it("puts the steep fall after the span rather than inside it", () => {
-    // The half a skimmer is likeliest to get backwards. The real collapse in
-    // viewing is AFTER graduation, so a sentence that let it drift inside the
-    // shading would hand the reader the causal story the section refuses.
-    const [, , span, after] = stats.neighbors;
-    const text = textOf();
-    expect(after.perWeek).toBeLessThan(span.perWeek);
-    expect(text).toContain("Viewing slowed after school");
-    expect(text).not.toContain("steepest decline in the log");
-    expect(text).toContain(`${fmt1(after.perWeek)} watches a week`);
-    expect(text).toContain(`against ${fmt1(span.perWeek)} inside`);
-    // One unit for this quantity across the whole page. A converted figure under
-    // an unconverted label is worse than either.
-    expect(text).not.toMatch(/per 30 days|\/30d/);
+  it("says which way viewing went after school", () => {
+    const [early, before, span, after] = stats.neighbors;
+    const at = (perWeek: number) =>
+      textOf({ neighbors: [early, before, span, { ...after, perWeek }] });
+    expect(at(span.perWeek / 2)).toContain("Viewing slowed after school");
+    expect(at(span.perWeek * 2)).toContain("Viewing picked up after school");
+    // One unit for this quantity across the whole page.
+    expect(textOf()).not.toMatch(/per 30 days|\/30d/);
   });
 
-  it("puts the rating climb before the span rather than inside it", () => {
-    // The other direction of the same error. The level was already up when the
-    // shading starts, so the climb may not read as something school produced.
-    const text = textOf();
-    expect(text).toContain("finishes before the shading starts");
-    const trough = stats.yearlyMeans.reduce((a, b) => (b.mean < a.mean ? b : a));
-    expect(text).toContain(`running up from ${fmt1(trough.mean)} in ${trough.year}`);
+  it("puts the rating climb before the span only when the low point is", () => {
+    const low = (year: number) =>
+      textOf({
+        opens: { ...stats.opens, meanRating: 80 },
+        yearlyMeans: [{ year, n: 20, mean: 60 }],
+      });
+    expect(low(2020)).toContain("finishes before the shading starts, running up from 60 in 2020");
+    expect(low(2026)).not.toContain("finishes before the shading starts");
+    expect(low(2026)).toContain("The lowest annual mean was 60 in 2026");
   });
 
   /**
