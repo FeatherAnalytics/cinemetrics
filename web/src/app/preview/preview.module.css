@@ -33,7 +33,7 @@
 .markers { display: flex; margin-top: 5px; font: 12px var(--font-mono), monospace; color: var(--muted); }
 .markers > span { container-type: inline-size; }
 .markers > span::before { content: ""; display: block; height: 6px; border-left: 1px solid; }
-@container (width < 27px) {
+@container (width < 32px) {
   .markers > span > span { display: none; }
 }
 .page h2 { font-size: clamp(28px, 3vw, 40px); }
@@ -225,7 +225,7 @@
 .season td:last-child i { background: var(--foreground); }
 @media (max-width: 800px) {
   .scale, .run { grid-template-columns: 1fr; gap: 10px; }
-  .track i { border-width: 2px; }
+  .track i { border-left-width: 2px; }
   .years { font-size: 12px; }
   .rowTitle { font-size: 16px; }
   .rowTitle .poster { width: 26px; }
