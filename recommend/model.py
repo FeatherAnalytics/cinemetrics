@@ -119,6 +119,9 @@ def build_v3_metadata(films: list[dict]) -> dict[int, dict]:
             "metascore": _clean(f.get("metascore")),
             "rt_rating": _clean(f.get("rt_rating")),
             "imdb_rating": _clean(f.get("imdb_rating")),
+            "imdb_votes": _clean(f.get("imdb_votes")),
+            "quality": _clean(f.get("quality")),
+            "match": _clean(f.get("match")),
             "imdb_id": _clean(f.get("imdb_id")) or "",
             "poster": _clean(f.get("poster_path")) or None,
         }

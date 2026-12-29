@@ -34,3 +34,5 @@ where not exists (
   -- points at a series, and OMDb then answers for the series. Type is the
   -- only evidence; TV ratings and the "TV Movie" genre are films and stay.
   and coalesce(c.omdb_status, '') <> 'not_a_film'
+  -- Features only, matching stg_film_log. The genre decides only when no runtime is known.
+  and not coalesce(c.runtime_min <= 40, c.genres like '%Short%', false)

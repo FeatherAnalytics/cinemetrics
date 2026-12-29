@@ -12,6 +12,11 @@ export type CandidateMetadata = {
   metascore: number | null;
   rt_rating: number | null;
   imdb_rating: number | null;
+  imdb_votes?: number | null;
+  /** My predicted rating. Computed by recommend/rank.py; absent from older files. */
+  quality?: number;
+  /** Predicted rating adjusted for how much the film resembles what I choose to watch. */
+  match?: number;
   imdb_id: string;
   /** TMDB image path, e.g. "/abc123.jpg". Null where TMDB serves no art. */
   poster: string | null;
@@ -88,18 +93,6 @@ export function sparseCosine(a: SparseVec, b: SparseVec): number {
   return denom === 0 ? 0 : dot / denom;
 }
 
-/** Cosine between a dense vector (with precomputed norm) and a sparse one. */
-function denseSparseCosine(dense: number[], denseNorm: number, s: SparseVec): number {
-  let dot = 0;
-  let normS = 0;
-  for (let i = 0; i < s.idx.length; i++) {
-    dot += s.val[i] * dense[s.idx[i]];
-    normS += s.val[i] * s.val[i];
-  }
-  const denom = denseNorm * Math.sqrt(normS);
-  return denom === 0 ? 0 : dot / denom;
-}
-
 export function topNSimilar(
   sourceTmdbId: number,
   data: EmbeddingData,
@@ -162,65 +155,26 @@ export function tasteVector(
   return taste.some((v) => v !== 0) ? taste : null;
 }
 
-/** Mean of available normalized critic scores (metascore/100, rt/100, imdb/10), or pool mean when none. */
-export function criticPrior(meta: CandidateMetadata, poolMean: number): number {
-  const scores: number[] = [];
-  if (meta.metascore != null) scores.push(meta.metascore / 100);
-  if (meta.rt_rating != null) scores.push(meta.rt_rating / 100);
-  if (meta.imdb_rating != null) scores.push(meta.imdb_rating / 10);
-  return scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : poolMean;
-}
+export type Picks = "deep-cuts" | "balanced" | "safe";
 
-/** Score every candidate not in excludeIds by cosine similarity to `taste`. */
-export function scoreByTaste(
-  taste: number[],
-  data: EmbeddingData,
+const DEEP_CUT_MAX_VOTES = 10_000;
+
+/** Score every candidate not in excludeIds with the ranking computed at training time. */
+export function scoreCandidates(
+  data: Pick<EmbeddingData, "metadata">,
   excludeIds: Set<number>,
+  picks: Picks,
 ): Recommendation[] {
-  let norm = 0;
-  for (const v of taste) norm += v * v;
-  const tasteNorm = Math.sqrt(norm);
   const scored: Recommendation[] = [];
-  for (const [idStr, vec] of Object.entries(data.vectors)) {
-    const id = Number(idStr);
-    if (excludeIds.has(id)) continue;
-    const meta = data.metadata[id];
-    if (!meta) continue;
-    const cos = Math.max(0, denseSparseCosine(taste, tasteNorm, vec));
-    scored.push({
-      tmdb_id: id,
-      score: cos,
-      cosineScore: cos,
-      metadata: meta,
-    });
+  for (const [idStr, metadata] of Object.entries(data.metadata)) {
+    const tmdb_id = Number(idStr);
+    if (excludeIds.has(tmdb_id)) continue;
+    if (picks === "deep-cuts" && (metadata.imdb_votes ?? 0) >= DEEP_CUT_MAX_VOTES) continue;
+    const trained = picks === "safe" ? metadata.quality : metadata.match;
+    const score = trained ?? metadata.metascore ?? 0;
+    scored.push({ tmdb_id, score, cosineScore: 0, metadata });
   }
   return scored;
-}
-
-/** Score candidates by cosine(taste, film) + λ · prior(film). */
-export function scoreWithPrior(
-  taste: number[],
-  data: EmbeddingData,
-  excludeIds: Set<number>,
-  lambda: number,
-): Recommendation[] {
-  const base = scoreByTaste(taste, data, excludeIds);
-  if (lambda === 0) return base;
-  const poolMean = computePoolMean(base.map((r) => r.metadata));
-  for (const r of base) {
-    r.score = r.cosineScore + lambda * criticPrior(r.metadata, poolMean);
-  }
-  return base;
-}
-
-function computePoolMean(metas: CandidateMetadata[]): number {
-  let sum = 0;
-  let n = 0;
-  for (const m of metas) {
-    const p = criticPrior(m, NaN);
-    if (!isNaN(p)) { sum += p; n++; }
-  }
-  return n > 0 ? sum / n : 0.5;
 }
 
 export function filterRecommendations(
@@ -290,16 +244,6 @@ function float16ToNumber(h: number): number {
   return (sign ? -1 : 1) * 2 ** (exp - 15) * (1 + frac / 1024);
 }
 
-/**
- * Bumped whenever the artifact's CONTENT changes without the dataset changing.
- *
- * The cache key used to be the watch count alone, which meant a rebuild that
- * fixed the payload but added no watches reused the stale copy already in every
- * browser's HTTP cache — exactly what happened when the candidate titles were
- * backfilled: the file on R2 was correct and the page still drew blanks.
- */
-const EMBEDDINGS_BUILD = "3-posters";
-
 let _cache: { data: EmbeddingData } | null = null;
 
 export async function loadEmbeddings(
@@ -307,11 +251,14 @@ export async function loadEmbeddings(
   version: string,
 ): Promise<{ data: EmbeddingData }> {
   if (_cache) return _cache;
-  const v = `${encodeURIComponent(version)}-${EMBEDDINGS_BUILD}`;
+  const v = encodeURIComponent(version);
+  // A page deploy can go live before its files reach R2. Revalidating stops the
+  // browser from keeping the old files under the new version for a day.
+  const revalidate: RequestInit = { cache: "no-cache" };
   const [binRes, metaRes, featRes] = await Promise.all([
-    fetch(`${r2Url}/embeddings-v3.bin?v=${v}`),
-    fetch(`${r2Url}/metadata-v3.json?v=${v}`),
-    fetch(`${r2Url}/features-v3.json?v=${v}`),
+    fetch(`${r2Url}/embeddings-v3.bin?v=${v}`, revalidate),
+    fetch(`${r2Url}/metadata-v3.json?v=${v}`, revalidate),
+    fetch(`${r2Url}/features-v3.json?v=${v}`, revalidate),
   ]);
   if (!binRes.ok || !metaRes.ok || !featRes.ok) throw new Error("Failed to load embeddings");
   const [buf, meta, feat] = await Promise.all([
