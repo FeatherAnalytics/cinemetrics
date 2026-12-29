@@ -81,12 +81,11 @@ describe("film diary", () => {
       watch(2, "2020-03-06", 90), { ...watch(3, "2020-03-07", 90), liked: false },
       watch(4, "2020-03-08", 70), watch(4, "2020-03-09", null),
     ];
-    const { directors, ratings } = buildDiary({
+    const { directors } = buildDiary({
       films: films.map(f => ({ ...f, director: "One, Two" })), watches: log,
     });
-    expect(ratings).toMatchObject([{ rating: 90, liked: 1, unknown: 1 }, { rating: 70, liked: 0, unknown: 1 }]);
+    expect(directors[0].films.map(f => [f.rating, f.heart])).toEqual([[90, true], [90, null], [90, false], [70, null]]);
     expect(directors).toMatchObject([{ name: "One & Two", average: 85 }]);
-    expect(directors[0].films).toHaveLength(4);
   });
 
   it("keeps all seven watches on a busy day and shrinks a sparse selection", () => {

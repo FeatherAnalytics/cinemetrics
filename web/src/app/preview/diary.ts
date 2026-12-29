@@ -92,14 +92,9 @@ export function buildDiary(data: Log) {
     }
     return entry;
   });
-  const ratings = [...Map.groupBy(latest, f => f.rating)]
-    .sort(([a], [b]) => (b ?? -1) - (a ?? -1))
-    .map(([rating, films]) => ({
-      rating, films, liked: films.filter(f => f.heart).length, unknown: films.filter(f => f.heart == null).length,
-    }));
 
   return {
-    favorites, ranked, startYear: years[0]?.year ?? 0, endYear: years.at(-1)?.year ?? 0, ratings, directors: byDirector(credits),
+    favorites, ranked, startYear: years[0]?.year ?? 0, endYear: years.at(-1)?.year ?? 0, directors: byDirector(credits),
     watches, filmCount: log.size, years,
     companions: favorites.map(({ film }) => {
       const directors = films.get(film.tmdb_id)?.director?.split(", ") ?? [];

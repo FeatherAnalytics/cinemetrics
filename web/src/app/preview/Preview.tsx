@@ -5,7 +5,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/lib/theme";
 import { drawFilms, ratingLabel, type Diary } from "./diary";
 import { Barcode, Poster } from "./art";
-import { Ratings } from "./Ratings";
+import { Directors } from "./Directors";
 import { PosterStrip, Strip } from "./Strip";
 import s from "./preview.module.css";
 
@@ -156,7 +156,7 @@ export function Preview({ diary }: { diary: Diary }) {
       </header>
       <Overview {...diary} />
       {(diary.favorites.length > 0 || diary.ranked.length > 0) && <ReturnFilms {...diary} />}
-      {diary.ratings.length > 0 && <Ratings ratings={diary.ratings} directors={diary.directors} />}
+      {diary.directors.length > 0 && <Directors directors={diary.directors} />}
     </main>
   );
 }

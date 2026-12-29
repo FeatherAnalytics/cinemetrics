@@ -219,20 +219,6 @@ div.director {
 }
 button.director { scroll-margin-top: 48px; }
 button.director:is(:hover,:focus-visible) { background: var(--surface-paper); }
-.ratingBand { margin: 14px 0 20px; }
-.bandLabel { display: flex; align-items: baseline; gap: 12px; margin-bottom: 5px; }
-.bandLabel strong { font: 700 20px var(--font-display), sans-serif; }
-.bandLabel button { color: var(--muted); text-decoration: underline; min-height: 24px; font-size: 14px; }
-.bandLabel > span { margin-left: auto; font: bold 15px var(--font-mono), monospace; }
-.slices { display: flex; align-items: center; height: clamp(52px,6vw,78px); }
-.slices i { flex: 1; height: 100%; background-color: var(--muted); }
-.slices i[data-heart=false] { filter: grayscale(1); height: 75%; }
-.slices i[data-heart=unknown] { height: 75%; background: repeating-linear-gradient(-45deg,transparent 0 3px,var(--muted) 3px 4px); background-attachment: fixed; }
-.bandWidth .tip { --width: min(320px, 86vw); }
-.bandWidth .tip > div { display: flex; align-items: center; gap: 8px; text-align: left; }
-.bandWidth .tip .poster { width: 62px; }
-.lowRatings summary { cursor: pointer; padding-block: 8px; color: var(--muted); }
-.lowRatings .slices { height: 32px; }
 .director > span:last-child { text-align: right; overflow-wrap: anywhere; }
 button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans), sans-serif; }
 .director > span:not(:first-child,:last-child) {
@@ -248,7 +234,6 @@ button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans),
 .mark[data-liked=false] { font-size: 12px; }
 .director .mark { align-self: center; }
 .filmList { width: min(620px, 96%); margin-top: 10dvh; max-height: 80dvh; }
-.filmList h4 { margin: 16px 0 8px; font-size: 20px; }
 .filmList li { display: flex; gap: 12px; align-items: center; padding-block: 6px; border-top: 1px solid var(--line); }
 .filmList .poster { width: 36px; flex: none; }
 .filmList li > span:nth-child(2) { flex: 1; }
