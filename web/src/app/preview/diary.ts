@@ -1,16 +1,17 @@
-import { fmt1 } from "@/lib/format";
+import { FOUR_FAVS, isFav } from "@/lib/fourFavs";
+import { filmHearts } from "@/lib/likedChart";
 import { mean } from "@/lib/statsChart";
 import type { Film, Watch } from "@/lib/types";
 
 export type Title = Pick<Film, "tmdb_id" | "title" | "year" | "poster" | "slice">;
-type Entry = Pick<Watch, "tmdb_id" | "date" | "rating">;
-type Log = { films: (Title & Pick<Film, "genres">)[]; watches: Entry[] };
+type Log = { films: (Title & Pick<Film, "genres" | "director">)[]; watches: Watch[] };
 type Tally = { horror: number; total: number };
 type Screening = { film: Title; horror: boolean; date: string; rating: number | null };
 export type Month = { year: number; days: Screening[][]; activeDays: number; october: Tally; other: Tally };
 
 export function ratingLabel(rating: number | null) {
-  return rating == null ? "Unrated" : fmt1(rating) + "/100";
+  if (rating == null) return "Unrated";
+  return (rating === 10 ? "½" : String(rating / 20).replace(".5", "½")) + " ★";
 }
 
 function tally(rows: Screening[]): Tally {
@@ -26,38 +27,63 @@ function summarize(rows: Month[]) {
   return { october: sum("october"), other: sum("other") };
 }
 
-function filmHistories(log: Map<Title, Screening[]>) {
-  const candidates = Array.from(log, ([film, ratings]) => {
-    const scores = ratings.flatMap(r => r.rating == null ? [] : [r.rating]);
-    const first = scores[0];
-    const last = scores[scores.length - 1];
-    const peak = Math.max(...scores.slice(1, -1));
-    return {
-      film, ratings, n: scores.length,
-      rise: last - first,
-      fall: first - last,
-      reversal: peak > first ? peak - last : 0,
-      steady: scores.every(score => score === first) ? scores.length : 0,
-    };
-  }).filter(c => c.n >= 3);
+function history(film: Title, ratings: Screening[]) {
+  const scores = ratings.flatMap(w => w.rating ?? []);
+  const low = Math.min(...scores);
+  const high = Math.max(...scores);
+  // A climb followed by a fall can span a star even when the endpoints don't.
+  const change = high - low >= 20 ? Math.sign(scores.indexOf(high) - scores.indexOf(low)) : 0;
+  return { film, ratings, change, average: scores.length ? mean(scores) : null };
+}
 
-  // Resolve ties before moving to the next role so a film appears only once.
-  return (["rise", "fall", "reversal", "steady"] as const).flatMap(role => {
-    candidates.sort((a, b) => b[role] - a[role] || b.n - a.n || a.film.tmdb_id - b.film.tmdb_id);
-    const pick = candidates[0];
-    if (!pick || pick[role] <= 0) return [];
-    candidates.shift();
-    const { film, ratings } = pick;
-    return [{ film, ratings }];
-  });
+type History = ReturnType<typeof history>;
+
+export function drawFilms(ranked: History[], random: () => number) {
+  const cutoff = ranked[2]?.ratings.length;
+  const tied = cutoff != null && ranked[3]?.ratings.length === cutoff;
+  const fixed = tied ? ranked.filter(row => row.ratings.length > cutoff) : ranked.slice(0, 3);
+  const most = [...fixed];
+  if (tied) {
+    const ties = ranked.filter(row => row.ratings.length === cutoff);
+    while (most.length < 3) most.push(...ties.splice(Math.floor(random() * ties.length), 1));
+  }
+
+  const pool = ranked.filter(row => row.change && !most.includes(row));
+  const changed: History[] = [];
+  function pick(options: History[]) {
+    if (!options.length) return;
+    const row = options[Math.floor(random() * options.length)];
+    changed.push(row);
+    pool.splice(pool.indexOf(row), 1);
+  }
+  pick(pool.filter(row => row.change > 0));
+  pick(pool.filter(row => row.change < 0));
+  while (changed.length < 3 && pool.length) pick(pool);
+  return { most, fixed: fixed.length, changed };
+}
+
+export type RatedFilm = { film: Title; rating: number | null; heart: boolean | null; count: number };
+
+function byDirector(entries: Map<string, RatedFilm[]>) {
+  const eligible = [...entries].filter(([, films]) => films.length >= 4);
+  // Directors with exactly the same logged films share a row.
+  const groups = Map.groupBy(eligible, ([, films]) => films.map(row => row.film.tmdb_id).join(","));
+  return Array.from(groups.values(), group => {
+    const name = group.map(([director]) => director).join(" & ");
+    const films = group[0][1];
+    const scores = films.flatMap(f => f.rating ?? []);
+    return { name, films, average: scores.length ? mean(scores) : null };
+  }).sort((a, b) => (b.average ?? -1) - (a.average ?? -1) || a.name.localeCompare(b.name));
 }
 
 export function buildDiary(data: Log) {
-  const films = new Map(data.films.map(({ genres, ...film }) =>
-    [film.tmdb_id, { film, horror: genres.includes("Horror") }] as const));
-  const watches = data.watches.map(({ tmdb_id, date, rating }) => ({
-    ...films.get(tmdb_id)!, date, rating,
-  })).sort((a, b) => a.date.localeCompare(b.date));
+  const films = new Map(data.films.map(({ genres, director, ...film }) =>
+    [film.tmdb_id, { film, director, horror: genres.includes("Horror") }] as const));
+  const ordered = data.watches.toSorted((a, b) => a.date.localeCompare(b.date));
+  const watches = ordered.map(({ tmdb_id, date, rating }) => {
+    const { film, horror } = films.get(tmdb_id)!;
+    return { film, horror, date, rating };
+  });
   const log = Map.groupBy(watches, w => w.film);
   const byYear = Map.groupBy(watches, w => Number(w.date.slice(0, 4)));
 
@@ -81,23 +107,36 @@ export function buildDiary(data: Log) {
     });
   }
 
-  const fives = Array.from(log, ([film, rows]) => ({
-    film, count: rows.filter(r => r.rating === 100).length,
-  })).filter(g => g.count > 0);
-
-  const ranked = [...log].sort(([a, left], [b, right]) =>
-    right.length - left.length || left[0].date.localeCompare(right[0].date) || a.tmdb_id - b.tmdb_id);
-  const mostWatched = ranked.slice(0, 3).map(([film, ratings]) => {
-    const scores = ratings.flatMap(w => w.rating ?? []);
-    return { film, ratings, average: scores.length ? mean(scores) : null };
+  const favorites = FOUR_FAVS.flatMap(({ tmdb_id }) => {
+    const film = films.get(tmdb_id)?.film;
+    const rows = film && log.get(film);
+    return rows ? [history(film, rows)] : [];
   });
-  const cutoffTie = ranked.length > 3 && ranked[2][1].length === ranked[3][1].length;
+  const ranked = [...log].filter(([film, rows]) => !isFav(film.tmdb_id) && rows.length > 1)
+    .map(([film, rows]) => history(film, rows))
+    .sort((a, b) => b.ratings.length - a.ratings.length || a.film.title.localeCompare(b.film.title) || a.film.tmdb_id - b.film.tmdb_id);
+
+  const hearts = filmHearts(ordered);
+  const credits = new Map<string, RatedFilm[]>();
+  const latest = Array.from(log, ([film, rows]) => {
+    const rating = rows.findLast(w => w.rating != null)?.rating ?? null;
+    const entry = { film, rating, heart: hearts.get(film.tmdb_id) ?? null, count: rows.length };
+    for (const name of films.get(film.tmdb_id)?.director?.split(", ") ?? []) {
+      if (!credits.has(name)) credits.set(name, []);
+      credits.get(name)!.push(entry);
+    }
+    return entry;
+  });
+  const ratings = [...Map.groupBy(latest, f => f.rating)]
+    .sort(([a], [b]) => (b ?? -1) - (a ?? -1))
+    .map(([rating, films]) => ({
+      rating, films, liked: films.filter(f => f.heart).length, unknown: films.filter(f => f.heart == null).length,
+    }));
 
   return {
-    mostWatched, cutoffTie, startYear, endYear,
+    favorites, ranked, startYear, endYear, ratings, directors: byDirector(credits),
     watches, filmCount: log.size, years: Array.from(byYear, ([year, rows]) => ({ year, count: rows.length })),
     months, overall: months.length ? summarize(months) : null,
-    histories: filmHistories(log), fives,
   };
 }
 

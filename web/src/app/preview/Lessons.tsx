@@ -1,53 +1,14 @@
 import { useRef, useState } from "react";
 import type { Diary, Month } from "./diary";
-import { sliceStops } from "@/lib/posterSlice";
 import { wrapTab } from "@/lib/dialog";
 import { Octobers } from "./Octobers";
-import { PosterStrip } from "./Strip";
 import s from "./preview.module.css";
-
-export function FiveStars({ fives }: Pick<Diary, "fives">) {
-  const [watches, setWatches] = useState(false);
-  const strips = watches ? fives.flatMap(group => Array.from({ length: group.count }, () => group)) : fives;
-  const count = strips.length;
-  const unit = watches ? (count === 1 ? "watch" : "watches") : (count === 1 ? "film" : "films");
-  return (
-    <section className={s.fives}>
-      <h2 id="five-stars">How many films scored 100/100?</h2>
-      <div className={s.switch} role="radiogroup" aria-labelledby="five-stars">
-        {["Count films", "Count watches"].map((label, i) => (
-          <label key={label}>
-            <input type="radio" name="count" checked={watches === Boolean(i)} onChange={() => setWatches(Boolean(i))} />
-            {label}
-          </label>
-        ))}
-      </div>
-      <p className={s.result} aria-live="polite" aria-atomic="true">
-        <strong>{count}</strong> {unit}
-      </p>
-      <PosterStrip label={unit + " rated 100/100"} items={strips} caption={i => {
-        const n = strips[i].count;
-        return n + (n === 1 ? " watch" : " watches") + " rated 100/100";
-      }}>
-        <div className={s.strips} aria-hidden="true">
-          {fives.flatMap(({ film, count }) => {
-            const stops = sliceStops(film.slice);
-            const background = stops.length ? "linear-gradient(" + stops.join(",") + ")" : "var(--muted)";
-            return Array.from({ length: count }, (_, i) => (
-              <i key={film.tmdb_id + "-" + i} style={{ background, flexGrow: watches || !i ? 1 : 0 }} />
-            ));
-          })}
-        </div>
-      </PosterStrip>
-    </section>
-  );
-}
 
 function horrorShare({ total, horror }: Month["october"]) {
   const pct = total ? horror / total * 100 : null;
   return {
     pct,
-    style: { left: (pct ?? 0) + "%", width: 5 + Math.sqrt(total) },
+    style: { left: (pct ?? 0) + "%" },
     label: pct == null ? "No watches" : (
       <div className={s.share}><b>{Math.round(pct)}%</b> <span>{horror}/{total}</span></div>
     ),
@@ -80,8 +41,8 @@ export function Season({ months, overall }: { months: Month[]; overall: NonNulla
   const [selected, setSelected] = useState<Month | null>(null);
   return (
     <section className={s.season}>
-      <h2>Is October really horror season?</h2>
-      <p>Larger dots mean more watches. Choose a year to compare calendars.</p>
+      <h2>Spooky season</h2>
+      <p>Share of watches tagged Horror.</p>
       <table aria-label="Share of watches tagged Horror">
         <thead>
           <tr>
@@ -108,7 +69,7 @@ export function Season({ months, overall }: { months: Month[]; overall: NonNulla
             </tr>
           ))}
           <tr>
-            <th scope="row">All years</th>
+            <th scope="row">Overall</th>
             <Shares {...overall} />
           </tr>
         </tbody>

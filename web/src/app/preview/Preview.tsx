@@ -1,11 +1,12 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/lib/theme";
-import { ratingLabel, type Diary } from "./diary";
+import { drawFilms, ratingLabel, type Diary } from "./diary";
 import { Barcode, Poster } from "./art";
-import { FiveStars, Season } from "./Lessons";
+import { Ratings } from "./Ratings";
+import { Season } from "./Lessons";
 import { PosterStrip, Strip } from "./Strip";
 import s from "./preview.module.css";
 
@@ -42,7 +43,23 @@ function gap(days: number) {
   return "≈ " + [years && years + " yr", months % 12 && months % 12 + " mo"].filter(Boolean).join(" ") + " later";
 }
 
-function timeAxis(startYear: number, endYear: number) {
+function ReturnFilms({ favorites, ranked, startYear, endYear }: Diary) {
+  const [draw, setDraw] = useState<ReturnType<typeof drawFilms> | null>(null);
+  useEffect(() => {
+    // Reserve the random rows in the export and fill them once per visit.
+    const frame = requestAnimationFrame(() => setDraw(drawFilms(ranked, Math.random)));
+    return () => cancelAnimationFrame(frame);
+  }, [ranked]);
+  const { most, fixed, changed } = draw ?? drawFilms(ranked, () => 0);
+  const groups = [
+    { label: "Profile favorites", rows: favorites, fixed: favorites.length },
+    {
+      label: "Most watched", rows: most, fixed,
+      note: [favorites.length && "Excluding favorites", fixed < most.length && "Ties drawn at random"].filter(Boolean).join(" · "),
+    },
+    { label: "Changed ratings", rows: changed, fixed: 0, note: "Random picks with a change of at least one star" },
+  ];
+
   const years = Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i);
   const start = Date.UTC(startYear, 0);
   const span = Date.UTC(endYear + 1, 0) - start;
@@ -55,109 +72,62 @@ function timeAxis(startYear: number, endYear: number) {
     </div>
   );
   const ticks = years.map(y => <span key={y} style={yearStart(y)} />);
-  return { position, labels, ticks };
-}
+  const candidates = [...favorites, ...ranked.filter(row => row.change || row.ratings.length >= (ranked[2]?.ratings.length ?? 0))];
+  const low = Math.min(80, ...candidates.flatMap(row => row.ratings.flatMap(w => w.rating ?? [])));
+  const y = (rating: number) => (100 - rating) / (100 - low) * 100 + "%";
+  const levels = Array.from({ length: (100 - low) / 10 + 1 }, (_, i) => 100 - i * 10);
+  function renderRow({ film, ratings, average }: Diary["ranked"][number]) {
+    const times = ratings.map(r => Date.parse(r.date));
+    const positions = times.map(position);
+    const interval = (i: number) => i ? gap((times[i] - times[i - 1]) / 86_400_000) : "First logged watch";
+    return (
+      <div className={s.run} key={film.tmdb_id}>
+        <div className={s.rowTitle}>
+          <Poster film={film} />
+          <div>
+            <h4><a href={"https://letterboxd.com/tmdb/" + film.tmdb_id + "/"}>{film.title}</a> <small>{film.year}</small></h4>
+            <div className={s.stats}>
+              {ratings.length} {ratings.length === 1 ? "watch" : "watches"}
+              <span>{average == null ? "Unrated" : "Avg " + (average / 20).toFixed(1) + " ★"}</span>
+            </div>
+          </div>
+        </div>
+        <Strip label={film.title + " (" + film.year + ") logged ratings"} positions={positions}
+          describe={i => {
+            const score = ratings[i].rating;
+            return [dateLabel.format(times[i]), score == null ? "Unrated" : score / 20 + (score === 20 ? " star" : " stars"), interval(i)].join(", ");
+          }}
+          detail={i => <>
+            <strong>{dateLabel.format(times[i])}</strong> · {ratingLabel(ratings[i].rating)}
+            <small>{interval(i)}</small>
+          </>}>
+          <div className={s.plot} aria-hidden="true">
+            <div className={s.guides}>{ticks}</div>
+            {levels.map(n => <span key={n} style={{ top: y(n) }}>{n % 20 === 0 && n / 20}</span>)}
+            {ratings.map(({ rating }, i) => (
+              <i key={i} className={rating == null ? s.unrated : undefined}
+                style={{ left: positions[i] * 100 + "%", top: rating == null ? "118%" : y(rating) }} />
+            ))}
+          </div>
+        </Strip>
+      </div>
+    );
+  }
 
-function WatchStrip({ film, ratings, axis, children }: Diary["histories"][number] & {
-  axis: ReturnType<typeof timeAxis>;
-  children: (positions: number[]) => ReactNode;
-}) {
-  const times = ratings.map(r => Date.parse(r.date));
-  const positions = times.map(axis.position);
-  const interval = (i: number) => i ? gap((times[i] - times[i - 1]) / 86_400_000) : "First logged watch";
-  const scores = ratings.map(r => ratingLabel(r.rating));
-  return (
-    <Strip label={film.title + " (" + film.year + ") logged ratings"} positions={positions}
-      describe={i => [dateLabel.format(times[i]), scores[i], interval(i)].join(", ")}
-      detail={i => <>
-        <strong>{dateLabel.format(times[i])}</strong> · {scores[i]}
-        <small>{interval(i)}</small>
-      </>}>
-      {children(positions)}
-    </Strip>
-  );
-}
-
-function MostWatched({ mostWatched, cutoffTie, startYear, endYear }: Diary) {
-  const axis = timeAxis(startYear, endYear);
   return (
     <section className={s.runs}>
-      <div className={s.scale}>
-        <h2>Most watched</h2>
-        {axis.labels}
-      </div>
-      {mostWatched.map(({ film, ratings, average }) => (
-        <div className={s.run} key={film.tmdb_id}>
-          <div className={s.rowTitle}>
-            <Poster film={film} />
-            <span><strong>{film.title}</strong> <small>{film.year}</small></span>
-            <span>
-              {ratings.length} {ratings.length === 1 ? "watch" : "watches"}
-              <span className={s.average}>{average == null ? "Unrated" : "Avg " + ratingLabel(average)}</span>
-            </span>
+      <h2>Films I return to</h2>
+      {groups.map(({ label, rows, fixed, note }) => rows.length > 0 && (
+        <div key={label}>
+          <div className={s.scale}>
+            <div><h3>{label}</h3>{note && <small>{note}</small>}</div>
+            {labels}
           </div>
-          <WatchStrip film={film} ratings={ratings} axis={axis}>
-            {positions => (
-              <div className={s.track} aria-hidden="true">
-                {axis.ticks}
-                {positions.map((x, i) => <i key={i} style={{ left: x * 100 + "%" }} />)}
-              </div>
-            )}
-          </WatchStrip>
+          {rows.map((row, i) => !draw && i >= fixed
+            ? <div key={i} className={s.run} aria-hidden="true" />
+            : renderRow(row))}
         </div>
       ))}
-      {cutoffTie && <p>Ties go to the earliest logged watch, then the lowest TMDB ID.</p>}
-    </section>
-  );
-}
-
-function History({ histories }: Pick<Diary, "histories">) {
-  const scores = histories.flatMap(h => h.ratings.flatMap(r => r.rating ?? []));
-  const low = Math.min(...scores);
-  const high = Math.max(...scores);
-  const y = (rating: number) => high === low ? 50 : (high - rating) / (high - low) * 100;
-  const step = high - low > 60 ? 20 : 10;
-  const levels = Array.from({ length: Math.floor((high - low) / step) + 1 }, (_, i) => high - step * i);
-  return (
-    <section>
-      <h2>Rating histories</h2>
-      <div className={s.grid}>
-        {histories.map(({ film, ratings }) => {
-          const axis = timeAxis(
-            Number(ratings[0].date.slice(0, 4)),
-            Number(ratings[ratings.length - 1].date.slice(0, 4)),
-          );
-          return (
-            <div className={s.feature} key={film.tmdb_id}>
-              <div className={s.rowTitle}>
-                <Poster film={film} />
-                <h3><a href={"https://letterboxd.com/tmdb/" + film.tmdb_id + "/"}>{film.title}</a> <small>{film.year}</small></h3>
-              </div>
-              <WatchStrip film={film} ratings={ratings} axis={axis}>
-                {positions => (
-                  <div className={s.plot} aria-hidden="true">
-                    <div className={s.guides}>{axis.ticks}</div>
-                    {levels.map(n => <span key={n} style={{ top: y(n) + "%" }}>{n}</span>)}
-                    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-                      {ratings.map(({ rating }, i) => {
-                        const prev = ratings[i - 1]?.rating;
-                        return prev != null && rating != null &&
-                          <line key={i} x1={positions[i - 1] * 100} y1={y(prev)} x2={positions[i] * 100} y2={y(rating)}
-                            vectorEffect="non-scaling-stroke" stroke="currentColor" strokeWidth="2" />;
-                      })}
-                    </svg>
-                    {ratings.map(({ rating }, i) => (
-                      <i key={i} className={rating == null ? s.unrated : undefined}
-                        style={{ left: positions[i] * 100 + "%", top: rating == null ? "110%" : y(rating) + "%" }} />
-                    ))}
-                  </div>
-                )}
-              </WatchStrip>
-              {axis.labels}
-            </div>
-          );
-        })}
-      </div>
     </section>
   );
 }
@@ -171,9 +141,8 @@ export function Preview({ diary }: { diary: Diary }) {
         <ThemeToggle />
       </header>
       <Overview {...diary} />
-      {diary.mostWatched.length > 0 && <MostWatched {...diary} />}
-      {diary.histories.length > 0 && <History histories={diary.histories} />}
-      {diary.fives.length > 0 && <FiveStars fives={diary.fives} />}
+      {(diary.favorites.length > 0 || diary.ranked.length > 0) && <ReturnFilms {...diary} />}
+      {diary.ratings.length > 0 && <Ratings ratings={diary.ratings} directors={diary.directors} />}
       {diary.overall && <Season months={diary.months} overall={diary.overall} />}
     </main>
   );

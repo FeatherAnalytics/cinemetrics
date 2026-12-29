@@ -1,30 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { buildDiary } from "./diary";
+import { FOUR_FAVS } from "@/lib/fourFavs";
+import { buildDiary, drawFilms } from "./diary";
 
 const film = (tmdb_id: number) => ({
   tmdb_id, title: String(tmdb_id), year: 2000, genres: [tmdb_id === 1 ? "Horror" : "Drama"],
-  poster: null, slice: null,
+  poster: null, slice: null, director: null,
 });
 const films = Array.from({ length: 7 }, (_, i) => film(i + 1));
-const watch = (tmdb_id: number, date: string, rating: number | null = 70) => ({ tmdb_id, date, rating });
+const watch = (tmdb_id: number, date: string, rating: number | null = 70) => ({
+  tmdb_id, date, rating, stars: rating == null ? null : rating / 20, rewatch: false, returned: false, liked: null,
+});
 
 describe("film diary", () => {
-  it("counts unrated watches, separates remakes and breaks cutoff ties by earliest log then ID", () => {
+  it("counts unrated watches, separates remakes and draws only from ties at the cutoff", () => {
     const films = [1, 2, 3, 4].map(id => ({ ...film(id), title: "Remake", year: 2000 + id }));
     const watches = [
       watch(4, "2023-02-01"), watch(3, "2023-02-01"), watch(1, "2023-01-01", null),
+      watch(4, "2023-02-02"), watch(3, "2023-02-02"), watch(1, "2023-01-02", null),
       watch(2, "2024-04-01", 80), watch(2, "2023-03-01", null), watch(2, "2024-05-01", 90),
     ];
-    const { mostWatched, cutoffTie, filmCount, years, watches: ordered } = buildDiary({ films, watches });
+    const { ranked, filmCount, years, watches: ordered } = buildDiary({ films, watches });
+    const { most } = drawFilms(ranked, () => 0);
     expect(filmCount).toBe(4);
-    expect(years).toEqual([{ year: 2023, count: 4 }, { year: 2024, count: 2 }]);
-    expect(ordered.map(w => w.film.tmdb_id)).toEqual([1, 4, 3, 2, 2, 2]);
-    expect(mostWatched.map(row => row.film.year)).toEqual([2002, 2001, 2003]);
-    expect(mostWatched[0].ratings.map(w => [w.date, w.rating])).toEqual([
+    expect(years).toEqual([{ year: 2023, count: 7 }, { year: 2024, count: 2 }]);
+    expect(ordered.map(w => w.film.tmdb_id)).toEqual([1, 1, 4, 3, 4, 3, 2, 2, 2]);
+    expect(most.map(row => row.film.year)).toEqual([2002, 2001, 2003]);
+    expect(most[0].ratings.map(w => [w.date, w.rating])).toEqual([
       ["2023-03-01", null], ["2024-04-01", 80], ["2024-05-01", 90],
     ]);
-    expect(mostWatched.map(row => row.average)).toEqual([85, null, 70]);
-    expect(cutoffTie).toBe(true);
+    expect(most.map(row => row.average)).toEqual([85, null, 70]);
+    expect(drawFilms(ranked, () => .99).most.map(row => row.film.year)).toEqual([2002, 2004, 2003]);
   });
 
   it("keeps an unfinished October out of the comparison until the log reaches month end", () => {
@@ -40,19 +45,39 @@ describe("film diary", () => {
     expect(after.overall).toMatchObject({ october: { horror: 32, total: 38 }, other: { horror: 1, total: 2 } });
   });
 
-  it("breaks ties by rated watches then ID and never gives a film two roles", () => {
-    const series = (id: number, ratings: (number | null)[]) =>
+  it("reserves favorites in profile order and samples full-star changes in both directions without repeats", () => {
+    const series = (id: number, ratings: number[]) =>
       ratings.map((rating, i) => watch(id, "2021-01-0" + (i + 1), rating));
+    const favorites = FOUR_FAVS.slice(0, 2).map(f => film(f.tmdb_id));
     const watches = [
-      ...series(3, [50, 70, 70, 80]), ...series(2, [50, 90, 70, 80]),
-      ...series(1, [50, 70, null, 80]), ...series(4, [70, null, 70]),
+      ...favorites.flatMap(f => series(f.tmdb_id, [80, 70, 50, 60, 80])),
+      ...series(1, [50, 60, 80, 90]), ...series(2, [90, 90, 90, 90]),
+      ...series(3, [60, 60, 80]), ...series(4, [80, 90, 70]),
+      ...series(5, [50, 70]), ...series(6, [70, 80]), ...series(7, [60, 100]),
     ];
-    const { histories } = buildDiary({ films, watches: watches.reverse() });
-    expect(histories.map(h => h.film.tmdb_id)).toEqual([2]);
-    expect(histories[0].ratings.map(r => r.rating)).toEqual([50, 90, 70, 80]);
+    const diary = buildDiary({ films: [...films, ...favorites], watches: watches.reverse() });
+    expect(diary.favorites.map(r => r.film.tmdb_id)).toEqual(favorites.map(f => f.tmdb_id));
+    const { most, changed } = drawFilms(diary.ranked, () => 0);
+    expect(most.map(row => row.film.tmdb_id)).toEqual([1, 2, 3]);
+    expect(changed.map(row => row.film.tmdb_id)).toEqual([5, 4, 7]);
+    expect(drawFilms(diary.ranked, () => .99).changed.map(row => row.film.tmdb_id)).toEqual([7, 5, 3]);
   });
 
-  it("keeps all seven watches on a busy day and groups five stars by film even after a lower score", () => {
+  it("counts films once by latest rating and known heart and combines identical director credits", () => {
+    const log = [
+      { ...watch(1, "2020-03-05", 90), liked: true }, { ...watch(1, "2019-03-06", 40), liked: false },
+      watch(2, "2020-03-06", 90), { ...watch(3, "2020-03-07", 90), liked: false },
+      watch(4, "2020-03-08", 70), watch(4, "2020-03-09", null),
+    ];
+    const { directors, ratings } = buildDiary({
+      films: films.map(f => ({ ...f, director: "One, Two" })), watches: log,
+    });
+    expect(ratings).toMatchObject([{ rating: 90, liked: 1, unknown: 1 }, { rating: 70, liked: 0, unknown: 1 }]);
+    expect(directors).toMatchObject([{ name: "One & Two", average: 85 }]);
+    expect(directors[0].films).toHaveLength(4);
+  });
+
+  it("keeps all seven watches on a busy day and shrinks a sparse selection", () => {
     const watches = [
       watch(2, "2024-09-30"),
       ...films.map(f => watch(f.tmdb_id, "2024-10-06", f.tmdb_id === 1 ? 100 : null)),
@@ -61,6 +86,8 @@ describe("film diary", () => {
     const diary = buildDiary({ films, watches });
     expect(diary.months[0].days[5]).toHaveLength(7);
     expect(diary.months[0].activeDays).toBe(3);
-    expect(diary.fives.map(g => g.count)).toEqual([2]);
+    const { most, changed } = drawFilms(diary.ranked, () => 0);
+    expect(most.map(r => r.film.tmdb_id)).toEqual([1, 2]);
+    expect(changed).toEqual([]);
   });
 });
