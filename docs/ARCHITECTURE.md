@@ -225,7 +225,9 @@ of vote counts so it learns taste and not fame. "Safe picks" uses the first alon
 adds the second, and "Deep cuts" applies the balanced score to films with under 10,000 votes.
 
 The browser ([`web/src/lib/recommend.ts`](../web/src/lib/recommend.ts)) filters and samples those
-scores, so recommendations respond live to the dashboard filters. It also computes the cosine
+scores, so recommendations respond live to the dashboard filters. Films matching the filters come
+first. Actor, keyword and franchise need `filters-v1.json`, which loads only when one of them is
+on; any room left goes to films most like the matching ones already watched. It also computes the cosine
 similarity behind "more like this", and a rating-weighted taste vector for the "Why this film"
 copy in [`web/src/lib/explainClient.ts`](../web/src/lib/explainClient.ts).
 

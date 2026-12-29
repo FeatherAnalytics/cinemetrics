@@ -21,4 +21,10 @@ describe("weightedSample", () => {
       }
     }
   });
+
+  it("keeps to the best quarter of a narrow pool", () => {
+    for (let trial = 0; trial < 50; trial++) {
+      for (const pick of weightedSample(makePool(80), 10)) expect(pick.tmdb_id).toBeLessThan(20);
+    }
+  });
 });

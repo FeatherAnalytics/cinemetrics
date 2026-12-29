@@ -190,7 +190,7 @@ models:
       - name: original_language
         description: TMDB original language as ISO 639-1 code.
       - name: collection
-        description: TMDB collection name, if any.
+        description: Umbrella franchise when mapped, as in dim_film, otherwise the TMDB collection. NULL if standalone.
       - name: poster_path
         description: >
           TMDB poster image path, e.g. "/abc123.jpg". NULL when TMDB serves no

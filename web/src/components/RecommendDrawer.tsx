@@ -6,6 +6,9 @@ import { useRecommend } from "@/lib/recommendStore";
 import { useExplorer } from "@/lib/store";
 import {
   loadEmbeddings,
+  loadFilterIndex,
+  matchNames,
+  mostLike,
   topNSimilar,
   filterRecommendations,
   scoreCandidates,
@@ -15,6 +18,8 @@ import {
   type CandidateMetadata,
 } from "@/lib/recommend";
 import type { Filters } from "@/lib/store";
+import type { Film } from "@/lib/types";
+import { canonicalGenre } from "@/lib/palette";
 import {
   contrastiveExplain,
   type ExplainContext,
@@ -49,7 +54,7 @@ function matchesDashboardFilters(meta: CandidateMetadata, dashFilters: Filters):
   const genres = meta.genres ? meta.genres.split(", ").map((g) => g.trim()) : [];
   if (dashFilters.genres.size > 0 && !genres.some((g) => dashFilters.genres.has(g as never))) return false;
   if (dashFilters.director && meta.director != null && !(meta.director).toLowerCase().includes(dashFilters.director.toLowerCase())) return false;
-  if (dashFilters.actor && meta.actors != null && !(meta.actors).toLowerCase().includes(dashFilters.actor.toLowerCase())) return false;
+  if (dashFilters.genreTag && !genres.map(canonicalGenre).includes(canonicalGenre(dashFilters.genreTag))) return false;
   if (dashFilters.releaseYearRange) {
     const y = meta.year;
     if (y == null || y < dashFilters.releaseYearRange[0] || y > dashFilters.releaseYearRange[1]) return false;
@@ -62,8 +67,10 @@ function matchesDashboardFilters(meta: CandidateMetadata, dashFilters: Filters):
     if (rt == null || rt < dashFilters.runtimeRange[0] || rt > dashFilters.runtimeRange[1])
       return false;
   }
-  // franchise and my-rating aren't in the candidate metadata, so they can't
-  // boost recommendations.
+  if (dashFilters.votesRange) {
+    const v = meta.imdb_votes;
+    if (v == null || v < dashFilters.votesRange[0] || v > dashFilters.votesRange[1]) return false;
+  }
   return true;
 }
 
@@ -71,18 +78,46 @@ function hasDashboardFilters(f: Filters): boolean {
   return (
     f.genres.size > 0 ||
     !!f.director ||
-    !!f.actor ||
+    hasNameFilters(f) ||
+    !!f.genreTag ||
     !!f.country ||
     !!f.language ||
     !!f.rated ||
     f.releaseYearRange !== null ||
-    f.runtimeRange !== null
+    f.runtimeRange !== null ||
+    f.votesRange !== null
   );
 }
 
+function hasNameFilters(f: Filters): boolean {
+  return !!f.actor || !!f.keyword || !!f.franchise;
+}
+
+/** Films I have rated that carry every name in the filters. */
+function ratedFilmsMatching(
+  f: Filters,
+  films: Map<number, Film>,
+  watches: { tmdb_id: number; rating: number | null }[],
+): { tmdb_id: number; rating: number }[] {
+  const ratings = new Map(watches.map((w) => [w.tmdb_id, w.rating]));
+  return [...films.values()].flatMap((film) => {
+    const rating = ratings.get(film.tmdb_id);
+    const matches =
+      (!f.actor || (film.actors ?? "").toLowerCase().includes(f.actor.toLowerCase())) &&
+      (!f.keyword || film.keywords.includes(f.keyword)) &&
+      (!f.franchise || film.collection === f.franchise);
+    return matches && rating != null ? [{ tmdb_id: film.tmdb_id, rating }] : [];
+  });
+}
+
+/** Wide enough that the best of them are good films and not only close ones. */
+const SIMILAR_POOL = 300;
+
 export function weightedSample(pool: Recommendation[], n: number): Recommendation[] {
   const sorted = [...pool].sort((a, b) => b.score - a.score);
-  const topSlice = sorted.slice(0, Math.max(n * 5, 50));
+  // A narrow filter leaves few films, so keep to its best quarter rather than all of them.
+  const depth = Math.min(Math.max(n * 5, 50), Math.max(n, Math.ceil(pool.length / 4)));
+  const topSlice = sorted.slice(0, depth);
   const remaining = [...topSlice];
   const picked: Recommendation[] = [];
   while (picked.length < n && remaining.length > 0) {
@@ -104,15 +139,17 @@ export function weightedSample(pool: Recommendation[], n: number): Recommendatio
 async function fetchRecs(
   state: { mode: string; sourceTmdbId: number | null; filters: Record<string, unknown>; genre: string | null; hideRated: boolean; picks: Picks },
   ratedIds: Set<number>,
-  films: Map<number, { tmdb_id: number; genres: string[]; director: string | null; actors: string | null; keywords: string[] }>,
+  films: Map<number, Film>,
   watches: { tmdb_id: number; rating: number | null }[],
   dashFilters: Filters,
-): Promise<{ recs: Recommendation[]; reasons: Record<number, Reason[]>; boostCount: number; skippedFilters: string[] }> {
-  if (!R2_URL) return { recs: [], reasons: {}, boostCount: 0, skippedFilters: [] };
+): Promise<{ recs: Recommendation[]; reasons: Record<number, Reason[]>; boostCount: number; fillLabel: string; namesUnavailable: boolean }> {
+  if (!R2_URL) return { recs: [], reasons: {}, boostCount: 0, fillLabel: "", namesUnavailable: false };
   const { data } = await loadEmbeddings(R2_URL, embeddingsVersion.version);
   const TARGET = 10;
   let finalRecs: Recommendation[] = [];
   let boostCount = 0;
+  let fillLabel = "";
+  let namesUnavailable = false;
   const taste = tasteVector(data, watches);
 
   if (state.mode === "similar" && state.sourceTmdbId) {
@@ -133,13 +170,36 @@ async function fetchRecs(
     } as { language?: "en" | "non-en"; genre?: string });
 
     if (hasDashboardFilters(dashFilters)) {
-      const boosted = pool.filter((r) => matchesDashboardFilters(r.metadata, dashFilters));
-      const rest = pool.filter((r) => !matchesDashboardFilters(r.metadata, dashFilters));
+      fillLabel = "you might also like";
+      const eligible = pool.filter((r) => matchesDashboardFilters(r.metadata, dashFilters));
+      let boosted = eligible;
+      let rest = pool.filter((r) => !matchesDashboardFilters(r.metadata, dashFilters));
+      if (hasNameFilters(dashFilters)) {
+        const index = await loadFilterIndex(R2_URL, embeddingsVersion.version);
+        namesUnavailable = index === null;
+        if (index) {
+          const named = matchNames(index, dashFilters);
+          boosted = eligible.filter((r) => named.has(r.tmdb_id));
+          const alike = mostLike(
+            ratedFilmsMatching(dashFilters, films, watches),
+            data,
+            eligible.filter((r) => !named.has(r.tmdb_id)),
+            SIMILAR_POOL,
+          );
+          if (alike.length > 0) {
+            rest = alike;
+            const names = [
+              dashFilters.actor,
+              dashFilters.franchise?.replace(/ Collection$/, ""),
+              dashFilters.keyword,
+            ].filter(Boolean);
+            fillLabel = `like the ${names.join(" + ")} films I've seen`;
+          }
+        }
+      }
       const boostedPicks = weightedSample(boosted, TARGET);
       boostCount = boostedPicks.length;
-      const remaining = TARGET - boostedPicks.length;
-      const fillPicks = remaining > 0 ? weightedSample(rest, remaining) : [];
-      finalRecs = [...boostedPicks, ...fillPicks];
+      finalRecs = [...boostedPicks, ...weightedSample(rest, TARGET - boostCount)];
     } else {
       finalRecs = weightedSample(pool, TARGET);
     }
@@ -160,14 +220,7 @@ async function fetchRecs(
       : [];
   }
 
-  const skippedFilters: string[] = [];
-  if (dashFilters.director && finalRecs.some((r) => r.metadata.director == null)) {
-    skippedFilters.push("director");
-  }
-  if (dashFilters.actor && finalRecs.some((r) => r.metadata.actors == null)) {
-    skippedFilters.push("actor");
-  }
-  return { recs: finalRecs, reasons, boostCount, skippedFilters };
+  return { recs: finalRecs, reasons, boostCount, fillLabel, namesUnavailable };
 }
 
 function CredibilityPanel({ tokens }: { tokens: ReturnType<typeof useTheme>["tokens"] }) {
@@ -247,7 +300,8 @@ export function RecommendDrawer() {
   const [recs, setRecs] = useState<Recommendation[]>([]);
   const [reasonsMap, setReasonsMap] = useState<Record<number, Reason[]>>({});
   const [boostCount, setBoostCount] = useState(0);
-  const [skippedFilters, setSkippedFilters] = useState<string[]>([]);
+  const [fillLabel, setFillLabel] = useState("");
+  const [namesUnavailable, setNamesUnavailable] = useState(false);
   const [shuffleCount, setShuffleCount] = useState(0);
   const [status, setStatus] = useState<Status>("loading");
 
@@ -301,13 +355,14 @@ export function RecommendDrawer() {
     if (!state.open || !R2_URL) return;
     let canceled = false;
     const watches = all.map((w) => ({ tmdb_id: w.tmdb_id, rating: w.rating }));
-    fetchRecs(state, ratedIds, byId as never, watches, recFilters)
+    fetchRecs(state, ratedIds, byId, watches, recFilters)
       .then((result) => {
         if (canceled) return;
         setRecs(result.recs);
         setReasonsMap(result.reasons);
         setBoostCount(result.boostCount);
-        setSkippedFilters(result.skippedFilters);
+        setFillLabel(result.fillLabel);
+        setNamesUnavailable(result.namesUnavailable);
         setStatus("ready");
       })
       .catch(() => {
@@ -340,6 +395,9 @@ export function RecommendDrawer() {
     releaseYearRange?.join("-") ?? "",
     runtimeRange?.join("-") ?? "",
     ratingRange?.join("-") ?? "",
+    votesRange?.join("-") ?? "",
+    genreTag,
+    keyword,
   ].join("|");
   const currentKey = `${state.mode}:${state.sourceTmdbId}:${state.genre}:${state.filters.language}:${state.picks}:${shuffleCount}:${dashSig}`;
   if (state.open && R2_URL && currentKey !== reqKey) {
@@ -417,9 +475,7 @@ export function RecommendDrawer() {
 
           <p className="mb-3 text-[11px]" style={{ color: tokens.ink.muted }}>
             Based on my ratings and taste.
-            {skippedFilters.length > 0 && (
-              <span> {skippedFilters.join(" and ")} filter not applied (data unavailable).</span>
-            )}
+            {namesUnavailable && " Actor, keyword and franchise filters aren't available right now."}
           </p>
 
           <div className="mb-3 flex flex-wrap gap-2">
@@ -523,7 +579,7 @@ export function RecommendDrawer() {
             <div className="flex gap-2 overflow-x-auto md:flex-col md:overflow-visible">
               {recs.map((r, i) => (
                 <div key={r.tmdb_id} className="contents">
-                  {i === boostCount && boostCount > 0 && boostCount < recs.length && (
+                  {i === boostCount && fillLabel && (
                     <div className="flex min-w-[200px] items-center gap-2 md:min-w-0 md:py-1">
                       <div
                         className="flex-1 border-t"
@@ -533,7 +589,7 @@ export function RecommendDrawer() {
                         className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.15em]"
                         style={{ color: tokens.ink.muted }}
                       >
-                        you might also like
+                        {fillLabel}
                       </span>
                       <div
                         className="flex-1 border-t"
