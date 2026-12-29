@@ -133,9 +133,9 @@ flowchart LR
 ```
 <!--lineage:end-->
 
-[`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) builds a one-time snapshot from the Letterboxd export. It flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). Only the WL badge on recommendation cards uses it. The nightly pipeline does not sync the list with Letterboxd.
+[`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) builds a one-time snapshot from the Letterboxd export. It flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). The WL badge on recommendation cards uses it, and `eval_recs.py` checks the ranking against it. The nightly pipeline does not sync the list with Letterboxd.
 
-Current scale: <!--stat:watches-->836<!--/stat--> watches, <!--stat:films-->699<!--/stat--> films, <!--stat:candidates-->76,750<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->44<!--/stat--> data tests.
+Current scale: <!--stat:watches-->836<!--/stat--> watches, <!--stat:films-->699<!--/stat--> films, <!--stat:candidates-->61,760<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->45<!--/stat--> data tests.
 
 Those figures are generated — see [Keeping the figures honest](#keeping-the-figures-honest). The
 dashboard header and the share card derive their own counts separately at build time, from
@@ -215,15 +215,26 @@ is_return` rather than `liked is not null` alone.
 film with a TF-IDF and multi-hot feature encoder
 ([`recommend/encode.py`](../recommend/encode.py)), and writes sparse vectors as JSON via
 [`recommend/model.py`](../recommend/model.py). It skips the work entirely when a hash of the
-input data is unchanged.
+input data and export format is unchanged. Bump `EXPORT_FORMAT` in that script when the pool
+filter, the ranking or the exported fields change.
 
-The similarity math runs **in the browser**: the client
-([`web/src/lib/recommend.ts`](../web/src/lib/recommend.ts)) builds a rating-weighted taste
-vector from the ratings and scores candidates by cosine similarity, with the "Why this film"
-copy coming from [`web/src/lib/explainClient.ts`](../web/src/lib/explainClient.ts).
-Recommendations therefore respond live to the dashboard filters, since nothing is precomputed
-server-side. A k-NN taste predictor was evaluated but did not beat critic scores, so it remains
-an offline tool ([`scripts/eval_taste.py`](../scripts/eval_taste.py), backed by
+[`recommend/rank.py`](../recommend/rank.py) scores every film while training. One model predicts
+my rating from critic and audience scores, pulled toward the average when a film has few IMDb
+votes. The other learns which films I choose to watch, against a pool weighted to the same mix
+of vote counts so it learns taste and not fame. "Safe picks" uses the first alone, "Balanced"
+adds the second, and "Deep cuts" applies the balanced score to films with under 10,000 votes.
+
+The browser ([`web/src/lib/recommend.ts`](../web/src/lib/recommend.ts)) filters and samples those
+scores, so recommendations respond live to the dashboard filters. It also computes the cosine
+similarity behind "more like this", and a rating-weighted taste vector for the "Why this film"
+copy in [`web/src/lib/explainClient.ts`](../web/src/lib/explainClient.ts).
+
+[`scripts/eval_recs.py`](../scripts/eval_recs.py) tests the ranking on later ratings and on the
+watchlist snapshot, against IMDb ratings weighted by vote count. Neither is a training input for
+the scores they check. The interest model predicts what I pick, not how I rate it, and the overall
+edge over weighted IMDb is small. An earlier k-NN taste
+predictor did not beat critic scores and remains an offline tool
+([`scripts/eval_taste.py`](../scripts/eval_taste.py), backed by
 [`recommend/taste.py`](../recommend/taste.py)).
 
 ## Infrastructure
@@ -244,7 +255,7 @@ The three workflows are named for the call to roll: "Lights (CI)", "Camera (Upda
 "Action! (Deploy)". The filenames stay literal, because that is what `gh workflow run` and
 the links below refer to.
 
-**[`ci.yml`](../.github/workflows/ci.yml)** runs on pull requests to `final-cut`, on manual dispatch and as the first job of every deployment. The lint job runs Ruff, Pyright and ESLint. The data job builds the marts, runs all <!--stat:dbt_tests-->44<!--/stat--> dbt tests and pytest, checks the doc figures and compares the regenerated dashboard data, story statistics and embedding version with the committed files. The web job runs Vitest and builds the static site.
+**[`ci.yml`](../.github/workflows/ci.yml)** runs on pull requests to `final-cut`, on manual dispatch and as the first job of every deployment. The lint job runs Ruff, Pyright and ESLint. The data job builds the marts, runs all <!--stat:dbt_tests-->45<!--/stat--> dbt tests and pytest, checks the doc figures and compares the regenerated dashboard data, story statistics and embedding version with the committed files. The web job runs Vitest and builds the static site.
 
 **[`deploy.yml`](../.github/workflows/deploy.yml)** runs on pushes to `final-cut` and on manual dispatch. After CI passes, the workflow builds the production site and stages the Pages artifact. The nightly update requests `refresh_embeddings` so the build also regenerates the recommendation files from the checked commit, verifies their version and uploads them to R2 before Pages deploys. To retry a failed nightly deployment, dispatch this workflow on `final-cut` with that option enabled. Ordinary pushes and manual deployments leave R2 alone by default.
 

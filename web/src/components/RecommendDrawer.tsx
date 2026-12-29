@@ -8,8 +8,9 @@ import {
   loadEmbeddings,
   topNSimilar,
   filterRecommendations,
-  scoreWithPrior,
+  scoreCandidates,
   tasteVector,
+  type Picks,
   type Recommendation,
   type CandidateMetadata,
 } from "@/lib/recommend";
@@ -24,20 +25,11 @@ import { hairline, useTheme } from "@/lib/theme";
 
 import embeddingsVersion from "../../public/data/embeddings-version.json";
 
-type EvalRow = { median_rank: number | null; hit_100: number | null };
+type Ranker = "balanced" | "safe" | "imdb";
 type EvalData = {
-  pool_size: number;
-  popular_pool_size?: number;
-  cosine_liked?: EvalRow;
-  balanced_liked?: EvalRow;
-  safe_liked?: EvalRow;
-  random_liked?: EvalRow;
-  imdb_liked?: EvalRow;
-  popular_cosine_liked?: EvalRow;
-  popular_balanced_liked?: EvalRow;
-  popular_safe_liked?: EvalRow;
-  popular_random_liked?: EvalRow;
-  popular_imdb_liked?: EvalRow;
+  films: number;
+  pair_accuracy: Record<Ranker, number>;
+  watchlist: { films: number; pool: number; top: number; found: Record<Ranker, number> };
 };
 
 let _evalCache: EvalData | null | false = null;
@@ -110,7 +102,7 @@ export function weightedSample(pool: Recommendation[], n: number): Recommendatio
 }
 
 async function fetchRecs(
-  state: { mode: string; sourceTmdbId: number | null; filters: Record<string, unknown>; genre: string | null; hideRated: boolean; lambda: number },
+  state: { mode: string; sourceTmdbId: number | null; filters: Record<string, unknown>; genre: string | null; hideRated: boolean; picks: Picks },
   ratedIds: Set<number>,
   films: Map<number, { tmdb_id: number; genres: string[]; director: string | null; actors: string | null; keywords: string[] }>,
   watches: { tmdb_id: number; rating: number | null }[],
@@ -134,15 +126,7 @@ async function fetchRecs(
     finalRecs = results.slice(0, TARGET);
   } else {
     const excludeIds = state.hideRated ? ratedIds : new Set<number>();
-    // Score candidates against the user's taste vector (rating-weighted mean of
-    // their rated films' embeddings) so "recommended for you" is earned, not
-    // random. weightedSample keeps variety; the scores steer it.
-    let pool: Recommendation[] = taste
-      ? scoreWithPrior(taste, data, excludeIds, state.lambda)
-      : Object.keys(data.vectors)
-          .map(Number)
-          .filter((id) => !excludeIds.has(id) && data.metadata[id])
-          .map((id) => ({ tmdb_id: id, score: 0, cosineScore: 0, metadata: data.metadata[id] }));
+    let pool = scoreCandidates(data, excludeIds, state.picks);
     pool = filterRecommendations(pool, {
       ...state.filters,
       genre: state.mode === "genre-recommend" ? (state.genre ?? undefined) : undefined,
@@ -192,35 +176,17 @@ function CredibilityPanel({ tokens }: { tokens: ReturnType<typeof useTheme>["tok
   useEffect(() => { loadEval().then(setEvalData); }, []);
   if (!evalData) return null;
 
-  function renderTable(label: string, poolSize: number, data: { label: string; data?: EvalRow }[]) {
-    const valid = data.filter((r) => r.data?.median_rank != null);
-    if (!valid.length) return null;
-    return (
-      <div className="mt-2">
-        <div className="mb-1 text-[10px] font-medium" style={{ color: tokens.ink.secondary }}>{label}</div>
-        <table className="w-full text-[11px]" style={{ color: tokens.ink.secondary }}>
-          <thead>
-            <tr>
-              <th className="text-left font-medium pb-1">Ranker</th>
-              <th className="text-right font-medium pb-1">Median rank</th>
-              <th className="text-right font-medium pb-1">Hit@100</th>
-            </tr>
-          </thead>
-          <tbody>
-            {valid.map((r) => (
-              <tr key={r.label}>
-                <td className="py-0.5">{r.label}</td>
-                <td className="text-right py-0.5">{r.data!.median_rank?.toLocaleString()}</td>
-                <td className="text-right py-0.5">
-                  {r.data!.hit_100 != null ? `${Math.round(r.data!.hit_100 * 100)}%` : "–"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
+  const { films, pair_accuracy: accuracy, watchlist } = evalData;
+  const rows = [
+    { label: "Balanced", share: accuracy.balanced, found: watchlist.found.balanced },
+    { label: "Safe picks", share: accuracy.safe, found: watchlist.found.safe },
+    { label: "IMDb, weighted by votes", share: accuracy.imdb, found: watchlist.found.imdb },
+    {
+      label: "Chance",
+      share: 0.5,
+      found: Math.round((watchlist.films * watchlist.top) / watchlist.pool),
+    },
+  ];
 
   return (
     <details
@@ -235,28 +201,30 @@ function CredibilityPanel({ tokens }: { tokens: ReturnType<typeof useTheme>["tok
       >
         How good is this?
       </summary>
-      {renderTable(`Full pool (${evalData.pool_size?.toLocaleString()} films)`, evalData.pool_size, [
-        { label: "Cosine only (λ=0)", data: evalData.cosine_liked },
-        { label: "Balanced (λ=2)", data: evalData.balanced_liked },
-        { label: "Safe picks (λ=4)", data: evalData.safe_liked },
-        { label: "IMDb rating", data: evalData.imdb_liked },
-        { label: "Random", data: evalData.random_liked },
-      ])}
-      {evalData.popular_pool_size != null && renderTable(
-        `Films people have seen (${evalData.popular_pool_size.toLocaleString()} with 1k+ votes)`,
-        evalData.popular_pool_size,
-        [
-          { label: "Cosine only (λ=0)", data: evalData.popular_cosine_liked },
-          { label: "Balanced (λ=2)", data: evalData.popular_balanced_liked },
-          { label: "Safe picks (λ=4)", data: evalData.popular_safe_liked },
-          { label: "IMDb rating", data: evalData.popular_imdb_liked },
-          { label: "Random", data: evalData.popular_random_liked },
-        ],
-      )}
+      <table className="mt-2 w-full text-[11px]" style={{ color: tokens.ink.secondary }}>
+        <thead>
+          <tr>
+            <th className="text-left font-medium pb-1">Ranker</th>
+            <th className="text-right font-medium pb-1">Right order</th>
+            <th className="text-right font-medium pb-1">Watchlist</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label}>
+              <td className="py-0.5">{r.label}</td>
+              <td className="text-right py-0.5">{(r.share * 100).toFixed(1)}%</td>
+              <td className="text-right py-0.5">{r.found}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <p className="mt-2 text-[11px] leading-relaxed" style={{ color: tokens.ink.muted }}>
-        Content features alone explain little of the variance in my ratings (R&sup2;&nbsp;0.04 vs
-        0.21 for critic scores). The held-out numbers show how often a liked film lands in
-        the top 100 of each pool.
+        Right order: given two films I rated differently, how often the ranker puts the
+        one I rated higher first, across {films.toLocaleString()} films it had not seen
+        yet. Watchlist: how many of the {watchlist.films} films on my watchlist reach its
+        top {watchlist.top} of {watchlist.pool.toLocaleString()}. The ranker never sees
+        the watchlist.
       </p>
     </details>
   );
@@ -373,7 +341,7 @@ export function RecommendDrawer() {
     runtimeRange?.join("-") ?? "",
     ratingRange?.join("-") ?? "",
   ].join("|");
-  const currentKey = `${state.mode}:${state.sourceTmdbId}:${state.genre}:${state.filters.language}:${state.lambda}:${shuffleCount}:${dashSig}`;
+  const currentKey = `${state.mode}:${state.sourceTmdbId}:${state.genre}:${state.filters.language}:${state.picks}:${shuffleCount}:${dashSig}`;
   if (state.open && R2_URL && currentKey !== reqKey) {
     setReqKey(currentKey);
     setStatus("loading");
@@ -492,22 +460,22 @@ export function RecommendDrawer() {
             className="mb-3 flex rounded-lg border overflow-hidden"
             style={{ borderColor: hairline(tokens.ink.primary, 20) }}
             role="group"
-            aria-label="Critic influence"
+            aria-label="Kind of picks"
           >
             {([
-              { label: "Deep cuts", value: 0 },
-              { label: "Balanced", value: 2 },
-              { label: "Safe picks", value: 4 },
+              { label: "Deep cuts", value: "deep-cuts" },
+              { label: "Balanced", value: "balanced" },
+              { label: "Safe picks", value: "safe" },
             ] as const).map(({ label, value }) => (
               <button
                 key={value}
-                onClick={() => dispatch({ type: "SET_LAMBDA", lambda: value })}
+                onClick={() => dispatch({ type: "SET_PICKS", picks: value })}
                 className="flex-1 px-2 py-1 text-[10px] font-medium"
                 style={{
-                  background: state.lambda === value ? tokens.ui.active : "transparent",
-                  color: state.lambda === value ? tokens.ui.activeText : tokens.ink.secondary,
+                  background: state.picks === value ? tokens.ui.active : "transparent",
+                  color: state.picks === value ? tokens.ui.activeText : tokens.ink.secondary,
                 }}
-                aria-pressed={state.lambda === value}
+                aria-pressed={state.picks === value}
               >
                 {label}
               </button>

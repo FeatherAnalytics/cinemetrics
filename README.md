@@ -17,7 +17,7 @@ A personal film analytics project that started as a spreadsheet and became an en
 - Viewing habits over time: pace, seasonality, genre drift.
 - Taste alignment with critics (Metascore, Rotten Tomatoes, IMDb).
 - Rewatch patterns, rating changes, and franchise runs (TMDB collections rolled up into umbrella franchises like the MCU via a dbt macro).
-- Recommendation engine: candidates ranked by cosine similarity to a taste vector built from my own ratings, with EN/Non-EN toggle, dashboard filter integration, and explainable results ("Why this film").
+- Recommendation engine: candidates ranked by predicted rating and by how much they resemble the films I choose to watch, with EN/Non-EN toggle, dashboard filter integration, and explainable results ("Why this film").
 
 ## Data lessons
 
@@ -80,7 +80,7 @@ flowchart LR
 - **Seeds**: committed CSVs — [`film_log.csv`](transform/seeds/film_log.csv) (watch history), [`film_enrichment.csv`](transform/seeds/film_enrichment.csv) (rated films), [`candidate_enrichment.csv`](transform/seeds/candidate_enrichment.csv) (recommendation pool from TMDB similar + popular).
 - **Staging**: cleaned, typed views over the seeds ([`transform/models/staging/`](transform/models/staging/)).
 - **Marts**: [`dim_film`](transform/models/marts/dim_film.sql), [`fct_watches`](transform/models/marts/fct_watches.sql), [`dim_candidate`](transform/models/marts/dim_candidate.sql). The [`franchise_mapping()`](transform/macros/franchise_mapping.sql) macro rolls TMDB collections up into umbrella franchises by collection, film, or director rules.
-- **ML pipeline**: TF-IDF + multi-hot feature encoding → cosine similarity ([`recommend/encode.py`](recommend/encode.py)). [`train_embeddings.py`](scripts/train_embeddings.py) exports sparse vectors and R2 serves them; the browser ([`web/src/lib/recommend.ts`](web/src/lib/recommend.ts)) builds a rating-weighted taste vector and does the similarity math client-side. On a leave-one-out held-out test over liked films, the balanced ranker places the held-out film at median rank <!--stat:eval_median_rank-->6,023<!--/stat--> with <!--stat:eval_hit_100-->2<!--/stat-->% in the top 100.
+- **ML pipeline**: [`recommend/rank.py`](recommend/rank.py) fits two models on the watch log: a ridge regression that predicts my rating from critic and audience scores, trusting them less when few people voted, and a logistic regression that learns what I choose to watch from keywords, language, era and people. [`train_embeddings.py`](scripts/train_embeddings.py) publishes the scores to R2 along with sparse vectors, which the browser ([`web/src/lib/recommend.ts`](web/src/lib/recommend.ts)) uses for "more like this" and the reasons on each card. Two checks compare it with IMDb ratings weighted by vote count. On films it had not seen yet, it puts the one I rated higher first <!--stat:eval_pairs_balanced-->70.6<!--/stat-->% of the time, against <!--stat:eval_pairs_imdb-->70.5<!--/stat-->%. Of the <!--stat:eval_watchlist_films-->127<!--/stat--> films on my watchlist, which it never trains on, <!--stat:eval_watchlist_balanced-->32<!--/stat--> reach its top <!--stat:eval_watchlist_top-->500<!--/stat-->, against <!--stat:eval_watchlist_imdb-->28<!--/stat-->. Both gaps are small: most of the ranking's strength comes from good scores with enough votes behind them.
 - **Auto-updates**: a daily GitHub Action ([`update-data.yml`](.github/workflows/update-data.yml)) fetches Letterboxd RSS, enriches new films, retrains if data changed, uploads to R2, deploys.
 
 ## Layout
