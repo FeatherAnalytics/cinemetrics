@@ -75,7 +75,7 @@ function ReturnFilms({ companions, favorites, ranked, startYear, endYear }: Diar
   const candidates = [...favorites, ...ranked.filter(row => row.change || row.ratings.length >= (ranked[2]?.ratings.length ?? 0))];
   const low = Math.min(80, ...candidates.flatMap(row => row.ratings.flatMap(w => w.rating ?? [])));
   const y = (rating: number) => (100 - rating) / (100 - low) * 100 + "%";
-  const levels = Array.from({ length: (100 - low) / 10 + 1 }, (_, i) => 100 - i * 10);
+  const levels = Array.from({ length: (100 - low) / 20 + 1 }, (_, i) => 100 - i * 20);
   function renderRow({ film, ratings, average }: Diary["ranked"][number], companion?: Diary["companions"][number]) {
     const times = ratings.map(r => Date.parse(r.date));
     const positions = times.map(position);
@@ -106,7 +106,7 @@ function ReturnFilms({ companions, favorites, ranked, startYear, endYear }: Diar
           </>}>
           <div className={s.plot} aria-hidden="true">
             <div className={s.guides}>{ticks}</div>
-            {levels.map(n => <span key={n} style={{ top: y(n) }}>{n % 20 === 0 && n / 20}</span>)}
+            {levels.map(n => <span key={n} style={{ top: y(n) }}>{n / 20}</span>)}
             {ratings.map(({ rating }, i) => (
               <i key={i} className={rating == null ? s.unrated : undefined}
                 style={{ left: positions[i] * 100 + "%", top: rating == null ? "118%" : y(rating) }} />

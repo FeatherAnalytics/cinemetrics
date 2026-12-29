@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calendarMonths } from "@/components/spooktober/months";
 import { FOUR_FAVS } from "@/lib/fourFavs";
-import { buildDiary, drawFilms } from "./diary";
+import { buildDiary, drawDirectors, drawFilms } from "./diary";
 
 const film = (tmdb_id: number) => ({
   tmdb_id, title: String(tmdb_id), year: 2000, genres: [tmdb_id === 1 ? "Horror" : "Drama"],
@@ -73,6 +73,24 @@ describe("film diary", () => {
       watches: credits.map(([id]) => watch(id, "2024-04-12")),
     });
     expect(diary.companions.map(group => group.others.map(row => row.film.tmdb_id))).toEqual([[1, 2], []]);
+  });
+
+  it("reserves the highest averages first and samples only ties at each cutoff", () => {
+    const row = (name: string, average: number, count: number) => ({
+      name, average, films: Array.from({ length: count }, (_, id) => ({
+        film: film(id), rating: average, count: 8, heart: null,
+      })),
+    });
+    const directors = [row("Short", 100, 2), row("A", 90, 8), row("B", 85, 4),
+      row("C", 80, 4), row("D", 80, 4), row("E", 70, 7), row("F", 70, 4)];
+    for (const [random, high, watched] of [
+      [0, ["A", "B", "C"], ["E", "D", "F"]],
+      [.99, ["A", "B", "D"], ["E", "C", "F"]],
+    ] as const) {
+      const groups = drawDirectors(directors, () => random);
+      expect(groups.rated.rows.map(d => d.name)).toEqual(high);
+      expect(groups.watched.rows.map(d => d.name)).toEqual(watched);
+    }
   });
 
   it("counts films once by latest rating and known heart and combines identical director credits", () => {

@@ -22,15 +22,19 @@ function history(film: Title, ratings: Screening[]) {
 
 type History = ReturnType<typeof history>;
 
+function topThree<T>(ranked: T[], score: (row: T) => number, random: () => number) {
+  const rows = ranked.slice(0, 3);
+  if (ranked.length <= 3 || score(ranked[2]) !== score(ranked[3])) return { rows, fixed: rows.length };
+  const cutoff = score(ranked[2]);
+  const fixed = rows.findIndex(row => score(row) === cutoff);
+  const ties = ranked.filter(row => score(row) === cutoff);
+  rows.length = fixed;
+  while (rows.length < 3) rows.push(...ties.splice(Math.floor(random() * ties.length), 1));
+  return { rows, fixed };
+}
+
 export function drawFilms(ranked: History[], random: () => number) {
-  const cutoff = ranked[2]?.ratings.length;
-  const tied = cutoff != null && ranked[3]?.ratings.length === cutoff;
-  const fixed = tied ? ranked.filter(row => row.ratings.length > cutoff) : ranked.slice(0, 3);
-  const most = [...fixed];
-  if (tied) {
-    const ties = ranked.filter(row => row.ratings.length === cutoff);
-    while (most.length < 3) most.push(...ties.splice(Math.floor(random() * ties.length), 1));
-  }
+  const { rows: most, fixed } = topThree(ranked, row => row.ratings.length, random);
 
   const pool = ranked.filter(row => row.change && !most.includes(row));
   const changed: History[] = [];
@@ -43,21 +47,27 @@ export function drawFilms(ranked: History[], random: () => number) {
   pick(pool.filter(row => row.change > 0));
   pick(pool.filter(row => row.change < 0));
   while (changed.length < 3 && pool.length) pick(pool);
-  return { most, fixed: fixed.length, changed };
+  return { most, fixed, changed };
 }
 
 export type RatedFilm = { film: Title; rating: number | null; heart: boolean | null; count: number };
 
 function byDirector(entries: Map<string, RatedFilm[]>) {
-  const eligible = [...entries].filter(([, films]) => films.length >= 4);
   // Directors with exactly the same logged films share a row.
-  const groups = Map.groupBy(eligible, ([, films]) => films.map(row => row.film.tmdb_id).join(","));
+  const groups = Map.groupBy(entries, ([, films]) => films.map(row => row.film.tmdb_id).join(","));
   return Array.from(groups.values(), group => {
     const name = group.map(([director]) => director).join(" & ");
     const films = group[0][1];
     const scores = films.flatMap(f => f.rating ?? []);
     return { name, films, average: scores.length ? mean(scores) : null };
   }).sort((a, b) => (b.average ?? -1) - (a.average ?? -1) || a.name.localeCompare(b.name));
+}
+
+export function drawDirectors(directors: ReturnType<typeof byDirector>, random: () => number) {
+  const rated = topThree(directors.filter(d => d.films.length >= 4 && d.average != null), d => d.average!, random);
+  const remaining = directors.filter(d => !rated.rows.includes(d)).sort((a, b) => b.films.length - a.films.length);
+  const watched = topThree(remaining, d => d.films.length, random);
+  return { rated, watched };
 }
 
 export function buildDiary(data: Log) {

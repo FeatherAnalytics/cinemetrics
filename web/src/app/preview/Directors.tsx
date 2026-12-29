@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { wrapTab } from "@/lib/dialog";
 import { Poster } from "./art";
-import { ratingLabel, type Diary, type RatedFilm } from "./diary";
+import { drawDirectors, ratingLabel, type Diary, type RatedFilm } from "./diary";
 import s from "./preview.module.css";
 
 type Selection = { title: string; films: RatedFilm[] };
@@ -32,49 +32,65 @@ function FilmList({ films }: Pick<Selection, "films">) {
 export function Directors({ directors }: Pick<Diary, "directors">) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [visit, setVisit] = useState<ReturnType<typeof drawDirectors> | null>(null);
+  const { watched, rated } = visit ?? drawDirectors(directors, () => 0);
+  const needsDraw = rated.fixed < rated.rows.length || watched.fixed < watched.rows.length;
   useEffect(() => {
-    if (!selection) return;
-    dialog.current?.showModal();
-    dialog.current?.scrollTo(0, 0);
-  }, [selection]);
-  const scores = directors.flatMap(row => row.films.map(f => f.rating));
+    if (!needsDraw) return;
+    const frame = requestAnimationFrame(() => setVisit(drawDirectors(directors, Math.random)));
+    return () => cancelAnimationFrame(frame);
+  }, [directors, needsDraw]);
+  const scores = [...watched.rows, ...rated.rows].flatMap(row => row.films.map(f => f.rating));
   const low = Math.min(80, ...scores.filter(n => n != null));
   const ticks: (number | null)[] = Array.from({ length: (100 - low) / 10 + 1 }, (_, i) => low + i * 10);
   if (scores.includes(null)) ticks.push(null);
   return (
     <section>
       <h2>Directors</h2>
-      <p>Each mark shows the latest rating for one film. Directors need four logged films to appear.</p>
+      <p>Each mark shows the latest rating for one film.</p>
       <div className={s.legend}>
         <span><Mark heart={true} /> Hearted</span>
         <span><Mark heart={false} /> No heart</span>
         <span><Mark heart={null} /> Unknown</span>
       </div>
-      <div className={s.director} aria-hidden="true">
-        <span>Director</span>
-        {ticks.map(n => <span key={n}>{n == null ? "NR" : ratingLabel(n).replace(" ★", "")}</span>)}
-        <span>Avg</span>
-      </div>
-      {directors.map(({ name, films, average }) => (
-        <button key={name} className={s.director} aria-haspopup="dialog"
-          onClick={e => {
-            e.currentTarget.focus();
-            setSelection({ title: name, films: films.toSorted((a, b) => b.count - a.count) });
-          }}>
-          <span>{name}{"\u00a0"}<i aria-hidden="true">↗</i></span>
-          {ticks.map(n => (
-            <span key={n}>
-              {films.filter(f => f.rating === n).map(f => <Mark key={f.film.tmdb_id} heart={f.heart} />)}
-            </span>
-          ))}
-          <span>
-            <span className="sr-only">{films.length} films, average rating </span>
-            {average == null ? "Unrated" : (average / 20).toFixed(1)}
-          </span>
-        </button>
-      ))}
+      {[watched, rated].map(group => {
+        const byCount = group === watched;
+        return group.rows.length > 0 && (
+          <div className={s.directorGroup} style={{ "--ticks": ticks.length } as CSSProperties} key={byCount ? "watched" : "rated"}>
+            <h3>{byCount ? "Most watched" : "Highest rated"}</h3>
+            <small>{byCount ? "By different films logged" : "At least four films logged"}</small>
+            <div className={s.director} aria-hidden="true">
+              <span>Stars</span>
+              {ticks.map(n => <span key={n}>{n == null ? "NR" : ratingLabel(n).replace(" ★", "")}</span>)}
+              <span>{byCount ? "Films" : "Avg ★"}</span>
+            </div>
+            {group.rows.map(({ name, films, average }, i) => !visit && (i >= group.fixed || (byCount && rated.fixed < rated.rows.length))
+              ? <div key={i} className={s.director} aria-hidden="true" />
+              : (
+              <button key={name} className={s.director} aria-haspopup="dialog"
+                onClick={e => {
+                  e.currentTarget.focus();
+                  setSelection({ title: name, films: films.toSorted((a, b) => b.count - a.count) });
+                  dialog.current?.showModal();
+                  dialog.current?.scrollTo(0, 0);
+                }}>
+                <span>{name}{"\u00a0"}<i aria-hidden="true">↗</i></span>
+                {ticks.map(n => (
+                  <span key={n}>
+                    {films.filter(f => f.rating === n).map(f => <Mark key={f.film.tmdb_id} heart={f.heart} />)}
+                  </span>
+                ))}
+                <span>
+                  <span className="sr-only">{byCount ? "Different films " : "Average rating "}</span>
+                  {byCount ? films.length : (average! / 20).toFixed(1)}
+                </span>
+              </button>
+            ))}
+          </div>
+        );
+      })}
       <dialog ref={dialog} className={s.dialog + " " + s.filmList} aria-labelledby="film-list-title"
-        onKeyDown={wrapTab} onClose={() => setSelection(null)}>
+        onKeyDown={wrapTab}>
         <div className={s.heading}>
           <h3 id="film-list-title">{selection?.title}</h3>
           <button onClick={() => dialog.current?.close()}>Close <span aria-hidden="true">×</span></button>
