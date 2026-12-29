@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { calendarMonths } from "@/components/spooktober/months";
 import { FOUR_FAVS } from "@/lib/fourFavs";
 import { buildDiary, drawFilms } from "./diary";
 
@@ -38,9 +39,10 @@ describe("film diary", () => {
     const log = [
       watch(1, "2021-03-01"), ...october(2021, 1), ...october(2022, 1, 20), ...october(2023, 2), ...october(2024, 1),
     ];
-    const before = buildDiary({ films, watches: log });
+    const calendar = (rows: typeof log) => calendarMonths(rows.map(w => ({ ...w, film: film(w.tmdb_id) })));
+    const before = calendar(log);
     expect(before.months.map(p => p.october.horror)).toEqual([6, 20, 0]);
-    const after = buildDiary({ films, watches: [...log, watch(2, "2024-11-01")] });
+    const after = calendar([...log, watch(2, "2024-11-01")]);
     expect(after.months.map(p => p.october.horror)).toEqual([6, 20, 0, 6]);
     expect(after.overall).toMatchObject({ october: { horror: 32, total: 38 }, other: { horror: 1, total: 2 } });
   });
@@ -61,6 +63,16 @@ describe("film diary", () => {
     expect(most.map(row => row.film.tmdb_id)).toEqual([1, 2, 3]);
     expect(changed.map(row => row.film.tmdb_id)).toEqual([5, 4, 7]);
     expect(drawFilms(diary.ranked, () => .99).changed.map(row => row.film.tmdb_id)).toEqual([7, 5, 3]);
+  });
+
+  it("lists other logged films by either co-director once and handles a favorite without companions", () => {
+    const [first, second] = FOUR_FAVS;
+    const credits = [[first.tmdb_id, "A, B"], [second.tmdb_id, "C"], [1, "A, B"], [2, "B"], [3, "D"]] as const;
+    const diary = buildDiary({
+      films: credits.map(([id, director]) => ({ ...film(id), director })),
+      watches: credits.map(([id]) => watch(id, "2024-04-12")),
+    });
+    expect(diary.companions.map(group => group.others.map(row => row.film.tmdb_id))).toEqual([[1, 2], []]);
   });
 
   it("counts films once by latest rating and known heart and combines identical director credits", () => {
@@ -84,8 +96,9 @@ describe("film diary", () => {
       watch(1, "2024-10-07", 100), watch(1, "2024-10-31", 80),
     ];
     const diary = buildDiary({ films, watches });
-    expect(diary.months[0].days[5]).toHaveLength(7);
-    expect(diary.months[0].activeDays).toBe(3);
+    const { months } = calendarMonths(watches.map(w => ({ ...w, film: film(w.tmdb_id) })));
+    expect(months[0].days[5]).toHaveLength(7);
+    expect(months[0].activeDays).toBe(3);
     const { most, changed } = drawFilms(diary.ranked, () => 0);
     expect(most.map(r => r.film.tmdb_id)).toEqual([1, 2]);
     expect(changed).toEqual([]);

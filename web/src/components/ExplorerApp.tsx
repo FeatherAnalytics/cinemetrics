@@ -11,6 +11,7 @@ import { RecommendDrawer } from "@/components/RecommendDrawer";
 import { FilterBar } from "@/components/FilterBar";
 import { SwimLaneChart, SwimLaneHeartBlurb } from "@/components/SwimLaneChart";
 import { ResidualDotStack } from "@/components/ResidualDotStack";
+import { Season } from "./spooktober/Season";
 import { StreakStripes } from "@/components/StreakStripes";
 import { KeywordBars } from "@/components/KeywordBars";
 import { CountryBars } from "@/components/CountryBars";
@@ -662,6 +663,7 @@ function Explorer() {
               then pin to whatever it first drew at. */}
           <div className="grid grid-cols-1 gap-8">
             <SelectionPanel />
+            {activeStory === "spooktober" && <Season />}
 
             {activeStory === "stats" && (
               <StoryBeats>

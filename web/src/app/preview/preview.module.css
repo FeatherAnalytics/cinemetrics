@@ -336,3 +336,20 @@ button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans),
 @media (max-width: 375px) {
   .calendars { grid-template-columns: 1fr; }
 }
+
+.favorites { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
+.favorites .run { display: block; min-width: 0; }
+.favorites .rowTitle { display: block; }
+.favorites .rowTitle > div { display: block; }
+.favoritePoster { display: block; position: relative; width: 100%; margin-bottom: 8px; }
+.favoritePoster .poster { display: block; width: 100%; }
+.favoritePoster > span:last-child { position: absolute; right: 6px; bottom: 6px; background: var(--background); padding: 0 6px; }
+.favoritePoster[aria-expanded=true] { outline: 3px solid var(--accent); }
+.favorites .strip { margin: 8px 6px 0 20px; }
+.favorites .tip { --width: min(240px,100%); }
+.ends { display: flex; justify-content: space-between; margin-left: 20px; color: var(--muted); font: 12px var(--font-mono), monospace; }
+.companions { margin-top: 8px; padding: 8px; background: var(--surface-paper); font-size: 14px; }
+@media (max-width: 800px) {
+  .favorites { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .favorites .stats { white-space: normal; }
+}

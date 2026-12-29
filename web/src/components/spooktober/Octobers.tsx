@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ratingLabel, type Month } from "./diary";
-import { Poster } from "./art";
-import s from "./preview.module.css";
+import { type Month } from "./months";
+import { Poster } from "@/app/preview/art";
+import s from "@/app/preview/preview.module.css";
 
 function firstDay(month: Month) {
   const mixed = month.days.findIndex(day => day.some(w => w.horror) && day.some(w => !w.horror));
@@ -107,7 +107,7 @@ export function Octobers({ months, initial }: { months: Month[]; initial: Month 
             <Poster film={film} />
             <div>
               <strong>{film.title}</strong> {film.year}
-              <p>{horror ? "Horror" : "Other"} · {ratingLabel(rating)}</p>
+              <p>{horror ? "Horror" : "Other"} · {rating == null ? "Unrated" : rating + "/100"}</p>
             </div>
           </div>
         ))}

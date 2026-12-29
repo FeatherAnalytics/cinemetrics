@@ -1,8 +1,11 @@
-import { useRef, useState } from "react";
-import type { Diary, Month } from "./diary";
+import { useMemo, useRef, useState } from "react";
+import { calendarMonths, type Month } from "./months";
+import { useExplorer } from "@/lib/store";
+import { useTheme } from "@/lib/theme";
+import type { CSSProperties } from "react";
 import { wrapTab } from "@/lib/dialog";
 import { Octobers } from "./Octobers";
-import s from "./preview.module.css";
+import s from "@/app/preview/preview.module.css";
 
 function horrorShare({ total, horror }: Month["october"]) {
   const pct = total ? horror / total * 100 : null;
@@ -36,13 +39,16 @@ function Shares({ october, other }: Pick<Month, "october" | "other">) {
   );
 }
 
-export function Season({ months, overall }: { months: Month[]; overall: NonNullable<Diary["overall"]> }) {
+export function Season() {
+  const { all } = useExplorer();
+  const { tokens } = useTheme();
+  const { months, overall } = useMemo(() => calendarMonths(all), [all]);
   const dialog = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState<Month | null>(null);
   return (
-    <section className={s.season}>
-      <h2>Spooky season</h2>
-      <p>Share of watches tagged Horror.</p>
+    <section className={s.season + " rounded-md border p-4"} style={{ "--accent": tokens.accent, "--muted": tokens.ink.muted, "--line": tokens.ink.grid, borderColor: tokens.ink.grid, background: tokens.surface.card } as CSSProperties}>
+      <h2 className="font-display text-lg font-semibold">Spooky season</h2>
+      <p>Share of watches tagged Horror across the full diary.</p>
       <table aria-label="Share of watches tagged Horror">
         <thead>
           <tr>

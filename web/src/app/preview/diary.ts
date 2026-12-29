@@ -4,27 +4,11 @@ import { mean } from "@/lib/statsChart";
 import type { Film, Watch } from "@/lib/types";
 
 export type Title = Pick<Film, "tmdb_id" | "title" | "year" | "poster" | "slice">;
-type Log = { films: (Title & Pick<Film, "genres" | "director">)[]; watches: Watch[] };
-type Tally = { horror: number; total: number };
-type Screening = { film: Title; horror: boolean; date: string; rating: number | null };
-export type Month = { year: number; days: Screening[][]; activeDays: number; october: Tally; other: Tally };
-
+type Log = { films: (Title & Pick<Film, "director">)[]; watches: Watch[] };
+type Screening = { film: Title; date: string; rating: number | null };
 export function ratingLabel(rating: number | null) {
   if (rating == null) return "Unrated";
   return (rating === 10 ? "½" : String(rating / 20).replace(".5", "½")) + " ★";
-}
-
-function tally(rows: Screening[]): Tally {
-  return { horror: rows.filter(w => w.horror).length, total: rows.length };
-}
-
-function summarize(rows: Month[]) {
-  function sum(key: "october" | "other") {
-    return rows.reduce((acc, row) => ({
-      horror: acc.horror + row[key].horror, total: acc.total + row[key].total,
-    }), { horror: 0, total: 0 });
-  }
-  return { october: sum("october"), other: sum("other") };
 }
 
 function history(film: Title, ratings: Screening[]) {
@@ -77,36 +61,17 @@ function byDirector(entries: Map<string, RatedFilm[]>) {
 }
 
 export function buildDiary(data: Log) {
-  const films = new Map(data.films.map(({ genres, director, ...film }) =>
-    [film.tmdb_id, { film, director, horror: genres.includes("Horror") }] as const));
+  const films = new Map(data.films.map(({ tmdb_id, title, year, poster, slice, director }) =>
+    [tmdb_id, { film: { tmdb_id, title, year, poster, slice }, director }] as const));
   const ordered = data.watches.toSorted((a, b) => a.date.localeCompare(b.date));
   const watches = ordered.map(({ tmdb_id, date, rating }) => {
-    const { film, horror } = films.get(tmdb_id)!;
-    return { film, horror, date, rating };
+    const { film } = films.get(tmdb_id)!;
+    return { film, date, rating };
   });
   const log = Map.groupBy(watches, w => w.film);
   const byYear = Map.groupBy(watches, w => Number(w.date.slice(0, 4)));
 
-  // Use the diary's coverage, independent of the visitor's clock or time zone.
-  const months: Month[] = [];
-  const start = watches[0]?.date ?? "";
-  const end = watches.at(-1)?.date ?? "";
-  const startYear = Number(start.slice(0, 4));
-  const endYear = Number(end.slice(0, 4));
-  for (let year = startYear; year + "-10-31" <= end; year++) {
-    if (start > year + "-10-01") continue;
-    const days: Screening[][] = Array.from({ length: 31 }, () => []);
-    const other: Screening[] = [];
-    for (const w of byYear.get(year) ?? []) {
-      if (w.date.slice(5, 7) === "10") days[Number(w.date.slice(8)) - 1].push(w);
-      else other.push(w);
-    }
-    months.push({
-      year, days, activeDays: days.filter(d => d.length).length,
-      october: tally(days.flat()), other: tally(other),
-    });
-  }
-
+  const years = Array.from(byYear, ([year, rows]) => ({ year, count: rows.length }));
   const favorites = FOUR_FAVS.flatMap(({ tmdb_id }) => {
     const film = films.get(tmdb_id)?.film;
     const rows = film && log.get(film);
@@ -134,9 +99,13 @@ export function buildDiary(data: Log) {
     }));
 
   return {
-    favorites, ranked, startYear, endYear, ratings, directors: byDirector(credits),
-    watches, filmCount: log.size, years: Array.from(byYear, ([year, rows]) => ({ year, count: rows.length })),
-    months, overall: months.length ? summarize(months) : null,
+    favorites, ranked, startYear: years[0]?.year ?? 0, endYear: years.at(-1)?.year ?? 0, ratings, directors: byDirector(credits),
+    watches, filmCount: log.size, years,
+    companions: favorites.map(({ film }) => {
+      const directors = films.get(film.tmdb_id)?.director?.split(", ") ?? [];
+      return { directors, others: latest.filter(other => other.film !== film &&
+        directors.some(name => credits.get(name)?.includes(other))) };
+    }),
   };
 }
 
