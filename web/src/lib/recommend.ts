@@ -244,6 +244,66 @@ function float16ToNumber(h: number): number {
   return (sign ? -1 : 1) * 2 ** (exp - 15) * (1 + frac / 1024);
 }
 
+/** Candidate ids by name, for the names that appear in films I have watched. */
+export type FilterIndex = Record<"actors" | "keywords" | "franchises", Record<string, number[]>>;
+
+export type NameFilters = { actor: string; keyword: string | null; franchise: string | null };
+
+/** Candidates carrying every name asked for. Actor matches part of a name, as the dashboard does. */
+export function matchNames(index: FilterIndex, names: NameFilters): Set<number> {
+  const wanted: number[][] = [];
+  if (names.actor) {
+    const part = names.actor.toLowerCase();
+    wanted.push(
+      Object.entries(index.actors)
+        .filter(([name]) => name.toLowerCase().includes(part))
+        .flatMap(([, ids]) => ids),
+    );
+  }
+  if (names.keyword) wanted.push(index.keywords[names.keyword] ?? []);
+  if (names.franchise) wanted.push(index.franchises[names.franchise] ?? []);
+  return wanted.map((ids) => new Set(ids)).reduce((a, b) => new Set([...a].filter((id) => b.has(id))));
+}
+
+/** The n films in the pool most like the given ones, which count in proportion to their rating. */
+export function mostLike(
+  liked: { tmdb_id: number; rating: number }[],
+  data: Pick<EmbeddingData, "dims" | "vectors">,
+  pool: Recommendation[],
+  n: number,
+): Recommendation[] {
+  const center = new Array<number>(data.dims).fill(0);
+  for (const { tmdb_id, rating } of liked) {
+    const vec = data.vectors[tmdb_id];
+    vec?.idx.forEach((dim, i) => { center[dim] += rating * vec.val[i]; });
+  }
+  // Vectors are unit length, so the dot product alone gives the cosine order.
+  const closeness = (r: Recommendation) => {
+    const vec = data.vectors[r.tmdb_id];
+    return vec ? vec.idx.reduce((sum, dim, i) => sum + center[dim] * vec.val[i], 0) : 0;
+  };
+  return pool
+    .map((r) => ({ r, close: closeness(r) }))
+    .filter(({ close }) => close > 0)
+    .sort((a, b) => b.close - a.close)
+    .slice(0, n)
+    .map(({ r }) => r);
+}
+
+let _filterIndex: FilterIndex | null = null;
+
+/** Null when the file cannot be loaded, which is not the same as a name with no films. */
+export async function loadFilterIndex(r2Url: string, version: string): Promise<FilterIndex | null> {
+  if (_filterIndex) return _filterIndex;
+  try {
+    const res = await fetch(`${r2Url}/filters-v1.json?v=${encodeURIComponent(version)}`, {
+      cache: "no-cache",
+    });
+    if (res.ok) _filterIndex = (await res.json()) as FilterIndex;
+  } catch { /* R2 errors arrive without CORS headers, so fetch rejects */ }
+  return _filterIndex;
+}
+
 let _cache: { data: EmbeddingData } | null = null;
 
 export async function loadEmbeddings(

@@ -126,3 +126,29 @@ def build_v3_metadata(films: list[dict]) -> dict[int, dict]:
             "poster": _clean(f.get("poster_path")) or None,
         }
     return metadata
+
+
+def build_filter_index(films: list[dict], n_watched: int) -> dict[str, dict[str, list[int]]]:
+    """Candidate ids by actor, keyword and franchise, for the names in watched films.
+
+    ``films`` holds the watched films first. The dashboard only offers names from
+    those, so indexing any others would grow the download for nothing.
+    """
+
+    def names(film: dict, field: str) -> list[str]:
+        value = _clean(film.get(field)) or ""
+        # A franchise name can contain a comma; the other two fields are lists.
+        parts = [value] if field == "collection" else str(value).split(",")
+        return [str(part).strip() for part in parts if str(part).strip()]
+
+    index: dict[str, dict[str, list[int]]] = {}
+    fields = {"actors": "actors", "keywords": "keywords", "franchises": "collection"}
+    for key, field in fields.items():
+        offered = {name for film in films[:n_watched] for name in names(film, field)}
+        ids: dict[str, list[int]] = {}
+        for film in films[n_watched:]:
+            for name in names(film, field):
+                if name in offered:
+                    ids.setdefault(name, []).append(int(film["tmdb_id"]))
+        index[key] = ids
+    return index

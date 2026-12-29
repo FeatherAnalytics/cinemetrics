@@ -17,7 +17,12 @@ import pandas as pd
 
 from recommend.encode import FeatureEncoder
 from recommend.load import load_all_films
-from recommend.model import build_embeddings_export, build_v3_binary, build_v3_metadata
+from recommend.model import (
+    build_embeddings_export,
+    build_filter_index,
+    build_v3_binary,
+    build_v3_metadata,
+)
 from recommend.rank import build_features, interest, match, quality
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +31,7 @@ DB = ROOT / "data" / "movies.duckdb"
 OUT_DIR = ROOT / "data" / "ml"
 LAST_TRAIN = OUT_DIR / ".last_train"
 # The seeds alone miss a change to the pool, the ranking or the exported fields. Bump for any.
-EXPORT_FORMAT = "4-match-scores"
+EXPORT_FORMAT = "5-filter-index"
 VERSION_FILE = ROOT / "web" / "public" / "data" / "embeddings-version.json"
 
 
@@ -108,6 +113,11 @@ def main(force: bool = False) -> None:
 
     v3_meta = OUT_DIR / "metadata-v3.json"
     v3_meta.write_text(json.dumps(build_v3_metadata(all_films)), encoding="utf-8")
+
+    filter_index = build_filter_index(all_films, len(films) - len(pool))
+    (OUT_DIR / "filters-v1.json").write_text(
+        json.dumps(filter_index, separators=(",", ":")), encoding="utf-8"
+    )
 
     data_hash = _data_hash()
     LAST_TRAIN.write_text(data_hash, encoding="utf-8")

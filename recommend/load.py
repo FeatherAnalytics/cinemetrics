@@ -12,7 +12,7 @@ def _load_films(con: duckdb.DuckDBPyConnection) -> tuple[list[dict], dict[int, f
             f.genres, f.keywords, f.runtime_min as runtime,
             f.director, f.actors, f.metascore, f.rt_rating, f.imdb_rating, f.imdb_votes,
             f.production_countries, f.rated, f.original_language as language,
-            f.poster_path
+            f.poster_path, f.collection
         from marts.dim_film f
     """).fetchdf().to_dict("records")
 
@@ -34,7 +34,7 @@ def _load_candidates(con: duckdb.DuckDBPyConnection, rated_ids: set[int]) -> lis
             c.genres, c.keywords, c.runtime_min as runtime,
             c.director, c.actors, c.metascore, c.rt_rating, c.imdb_rating, c.imdb_votes,
             c.production_countries, c.rated, c.original_language as language,
-            c.poster_path
+            c.poster_path, c.collection
         from marts.dim_candidate c
     """).fetchdf().to_dict("records")
     return [r for r in rows if int(r["tmdb_id"]) not in rated_ids]

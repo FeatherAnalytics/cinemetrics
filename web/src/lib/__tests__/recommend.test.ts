@@ -8,6 +8,8 @@ import {
   parseV3Binary,
   topNSimilar,
   filterRecommendations,
+  matchNames,
+  mostLike,
   scoreCandidates,
   tasteVector,
   type EmbeddingData,
@@ -160,6 +162,31 @@ describe("scoreCandidates", () => {
   it("falls back to the Metascore for files published before the ranking", () => {
     const scored = scoreCandidates({ metadata: { 3: METADATA[3] } }, new Set(), "balanced");
     expect(scored[0].score).toBe(70);
+  });
+});
+
+describe("matchNames", () => {
+  const index = {
+    actors: { "Toni Collette": [1, 2], "Tony Leung": [3] },
+    keywords: { witch: [2, 3] },
+    franchises: {},
+  };
+  const none = { actor: "", keyword: null, franchise: null };
+
+  it("matches part of an actor's name and requires every filter", () => {
+    expect([...matchNames(index, { ...none, actor: "collette" })]).toEqual([1, 2]);
+    expect([...matchNames(index, { ...none, actor: "ton", keyword: "witch" })]).toEqual([2, 3]);
+    expect(matchNames(index, { ...none, franchise: "MCU" }).size).toBe(0);
+  });
+});
+
+describe("mostLike", () => {
+  it("returns the closest films, leaning toward the ones rated higher", () => {
+    const pool = scoreCandidates(DATA, new Set([1]), "balanced");
+    const ids = (liked: { tmdb_id: number; rating: number }[]) =>
+      mostLike(liked, DATA, pool, 2).map((r) => r.tmdb_id);
+    expect(ids([{ tmdb_id: 1, rating: 90 }])).toEqual([2, 4]);
+    expect(ids([{ tmdb_id: 1, rating: 10 }, { tmdb_id: 3, rating: 90 }])[0]).toBe(3);
   });
 });
 
