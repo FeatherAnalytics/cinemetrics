@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { wrapTab } from "@/lib/dialog";
+import { sliceStops } from "@/lib/posterSlice";
+import { PosterStrip } from "./Strip";
 import { Poster } from "./art";
 import { ratingLabel, type Diary, type RatedFilm } from "./diary";
 import s from "./preview.module.css";
@@ -86,38 +88,48 @@ export function Ratings({ ratings, directors }: Pick<Diary, "ratings" | "directo
     dialog.current?.scrollTo(0, 0);
   }, [selection]);
   const max = Math.max(...ratings.map(row => row.films.length));
+  const low = ratings.filter(row => row.rating != null && row.rating <= 40);
+  function ratingBar({ rating, films, liked, unknown }: Diary["ratings"][number]) {
+    const known = films.length - unknown;
+    const items = [true, false, null].flatMap(heart => films.filter(f => f.heart === heart));
+    return (
+      <div key={rating} className={s.ratingBand}>
+        <div className={s.bandLabel}>
+          <strong>{ratingLabel(rating)}</strong>
+          <button aria-haspopup="dialog" aria-label={ratingLabel(rating) + ", list all " + films.length + " films"}
+            onClick={e => {
+              e.currentTarget.focus();
+              setSelection({ title: ratingLabel(rating), films, byHeart: true });
+            }}>{films.length} {films.length === 1 ? "film" : "films"} ↗</button>
+          <span>{known ? Math.round(liked / known * 100) + "% hearted" : "Hearts unknown"}</span>
+        </div>
+        <div className={s.bandWidth} style={{ width: films.length / max * 100 + "%" }}>
+          <PosterStrip label={ratingLabel(rating) + " films"} items={items} caption={i => heartLabel(items[i].heart)}>
+            <div className={s.slices} aria-hidden="true">
+              {items.map(({ film, heart }) => {
+                const stops = sliceStops(film.slice);
+                return <i key={film.tmdb_id} data-heart={heart ?? "unknown"}
+                  style={heart != null && stops.length ? { backgroundImage: "linear-gradient(" + stops.join(",") + ")" } : undefined} />;
+              })}
+            </div>
+          </PosterStrip>
+        </div>
+      </div>
+    );
+  }
   return (
     <>
       <section className={s.ratings}>
         <h2>Ratings and hearts</h2>
-        <p>Each film counts once at its latest rating. Percentages exclude unknown hearts.</p>
+        <p>One poster slice per film, at its latest rating. Hearted shares exclude unknowns.</p>
         <div className={s.legend}>
-          <span><i /> Hearted</span>
-          <span><i /> No heart</span>
-          <span><i /> Unknown</span>
+          <span>♥ In color</span><span>Gray · No heart</span><span>▧ Unknown</span>
         </div>
-        <div className={s.rating} aria-hidden="true">
-          <span>Stars</span><span /><span>Films</span><span>Hearted</span><span>Share</span>
-        </div>
-        {ratings.map(({ rating, films, liked, unknown }) => {
-          const known = films.length - unknown;
-          const pct = known ? Math.round(liked / known * 100) + "%" : "—";
-          return (
-            <button key={rating} className={s.rating} aria-haspopup="dialog"
-              onClick={e => {
-                e.currentTarget.focus();
-                setSelection({ title: ratingLabel(rating), films, byHeart: true });
-              }}>
-              <span>{ratingLabel(rating)} <i aria-hidden="true">↗</i></span>
-              <span className={s.bar}>
-                {[liked, known - liked, unknown].map((n, i) => <i key={i} style={{ width: n / max * 100 + "%" }} />)}
-              </span>
-              <span>{films.length}<span className="sr-only"> films</span></span>
-              <span>{liked}<span className="sr-only"> hearted, {known - liked} without a heart, {unknown} unknown</span></span>
-              <span>{pct}{known > 0 && <span className="sr-only"> of known</span>}</span>
-            </button>
-          );
-        })}
+        {ratings.filter(row => !low.includes(row)).map(ratingBar)}
+        {low.length > 0 && <details className={s.lowRatings}>
+          <summary>2 ★ and under · {low.reduce((n, row) => n + row.films.length, 0)} films</summary>
+          {low.map(ratingBar)}
+        </details>}
       </section>
       {directors.length > 0 && <Directors directors={directors} open={setSelection} />}
       <dialog ref={dialog} className={s.dialog + " " + s.filmList} aria-labelledby="film-list-title"

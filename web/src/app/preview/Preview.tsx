@@ -52,7 +52,7 @@ function ReturnFilms({ companions, favorites, ranked, startYear, endYear }: Diar
   }, [ranked]);
   const { most, fixed, changed } = draw ?? drawFilms(ranked, () => 0);
   const groups = [
-    { label: "Profile favorites", rows: favorites, fixed: favorites.length },
+    { label: "Four favorites", rows: favorites, fixed: favorites.length },
     {
       label: "Most watched", rows: most, fixed,
       note: [favorites.length && "Excluding favorites", fixed < most.length && "Ties drawn at random"].filter(Boolean).join(" · "),
