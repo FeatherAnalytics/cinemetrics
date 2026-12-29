@@ -12,15 +12,18 @@ describe("film diary", () => {
   it("counts unrated watches, separates remakes and breaks cutoff ties by earliest log then ID", () => {
     const films = [1, 2, 3, 4].map(id => ({ ...film(id), title: "Remake", year: 2000 + id }));
     const watches = [
-      watch(4, "2023-02-01"), watch(3, "2023-02-01"), watch(1, "2023-01-01"),
-      watch(2, "2024-04-01"), watch(2, "2024-03-01", null),
+      watch(4, "2023-02-01"), watch(3, "2023-02-01"), watch(1, "2023-01-01", null),
+      watch(2, "2024-04-01", 80), watch(2, "2023-03-01", null), watch(2, "2024-05-01", 90),
     ];
     const { mostWatched, cutoffTie, filmCount, years, watches: ordered } = buildDiary({ films, watches });
     expect(filmCount).toBe(4);
-    expect(years).toEqual([{ year: 2023, count: 3 }, { year: 2024, count: 2 }]);
-    expect(ordered.map(w => w.film.tmdb_id)).toEqual([1, 4, 3, 2, 2]);
+    expect(years).toEqual([{ year: 2023, count: 4 }, { year: 2024, count: 2 }]);
+    expect(ordered.map(w => w.film.tmdb_id)).toEqual([1, 4, 3, 2, 2, 2]);
     expect(mostWatched.map(row => row.film.year)).toEqual([2002, 2001, 2003]);
-    expect(mostWatched[0].dates).toEqual(["2024-03-01", "2024-04-01"]);
+    expect(mostWatched[0].ratings.map(w => [w.date, w.rating])).toEqual([
+      ["2023-03-01", null], ["2024-04-01", 80], ["2024-05-01", 90],
+    ]);
+    expect(mostWatched.map(row => row.average)).toEqual([85, null, 70]);
     expect(cutoffTie).toBe(true);
   });
 

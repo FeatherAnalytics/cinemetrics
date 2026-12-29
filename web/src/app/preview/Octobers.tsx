@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Month } from "./diary";
+import { ratingLabel, type Month } from "./diary";
 import { Poster } from "./art";
 import s from "./preview.module.css";
 
@@ -107,7 +107,7 @@ export function Octobers({ months, initial }: { months: Month[]; initial: Month 
             <Poster film={film} />
             <div>
               <strong>{film.title}</strong> {film.year}
-              <p>{horror ? "Horror" : "Other"} · {rating == null ? "Unrated" : rating / 20 + " ★"}</p>
+              <p>{horror ? "Horror" : "Other"} · {ratingLabel(rating)}</p>
             </div>
           </div>
         ))}

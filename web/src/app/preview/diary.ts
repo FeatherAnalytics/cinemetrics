@@ -1,3 +1,5 @@
+import { fmt1 } from "@/lib/format";
+import { mean } from "@/lib/statsChart";
 import type { Film, Watch } from "@/lib/types";
 
 export type Title = Pick<Film, "tmdb_id" | "title" | "year" | "poster" | "slice">;
@@ -6,6 +8,10 @@ type Log = { films: (Title & Pick<Film, "genres">)[]; watches: Entry[] };
 type Tally = { horror: number; total: number };
 type Screening = { film: Title; horror: boolean; date: string; rating: number | null };
 export type Month = { year: number; days: Screening[][]; activeDays: number; october: Tally; other: Tally };
+
+export function ratingLabel(rating: number | null) {
+  return rating == null ? "Unrated" : fmt1(rating) + "/100";
+}
 
 function tally(rows: Screening[]): Tally {
   return { horror: rows.filter(w => w.horror).length, total: rows.length };
@@ -81,7 +87,10 @@ export function buildDiary(data: Log) {
 
   const ranked = [...log].sort(([a, left], [b, right]) =>
     right.length - left.length || left[0].date.localeCompare(right[0].date) || a.tmdb_id - b.tmdb_id);
-  const mostWatched = ranked.slice(0, 3).map(([film, rows]) => ({ film, dates: rows.map(w => w.date) }));
+  const mostWatched = ranked.slice(0, 3).map(([film, ratings]) => {
+    const scores = ratings.flatMap(w => w.rating ?? []);
+    return { film, ratings, average: scores.length ? mean(scores) : null };
+  });
   const cutoffTie = ranked.length > 3 && ranked[2][1].length === ranked[3][1].length;
 
   return {

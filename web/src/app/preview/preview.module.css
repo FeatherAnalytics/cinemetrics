@@ -115,10 +115,10 @@
 .poster :is(img,canvas) { width: 100%; height: 100%; object-fit: cover; margin: 0; }
 .screening .poster { width: 52px; flex: none; }
 
-.runs p, .history p, .season > p { margin-top: 10px; font-size: 15px; color: var(--muted); }
+.runs p, .season > p { margin-top: 10px; font-size: 15px; color: var(--muted); }
 .scale, .run {
   display: grid;
-  grid-template-columns: 32% 1fr;
+  grid-template-columns: minmax(370px, 39%) 1fr;
   align-items: center;
   gap: 24px;
   padding: 10px 0;
@@ -128,6 +128,7 @@
 .rowTitle .poster { width: 34px; flex: none; }
 .rowTitle small, .years, .rowTitle > span:last-child { font: 13px var(--font-mono), monospace; }
 .rowTitle > span:last-child { margin-left: auto; white-space: nowrap; }
+.average { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--line); color: var(--muted); }
 .years, .rowTitle small { color: var(--muted); }
 .years, .track { position: relative; height: 20px; }
 .years span, .track > * { position: absolute; }
@@ -148,7 +149,7 @@
   pointer-events: none;
 }
 .tip {
-  --width: 202px;
+  --width: 240px;
   width: var(--width);
   position: absolute;
   z-index: 2;
@@ -178,19 +179,25 @@
 .feature { background: var(--surface-paper); padding: 16px 22px; border-top: 2px solid; }
 .feature h3 { font-size: 25px; }
 .feature a:hover { text-decoration: underline; }
-.timeline { overflow-x: auto; }
-.plot { position: relative; height: 90px; margin: 30px 0 64px; border-block: 1px solid var(--line); }
+.feature .strip, .feature .years { margin-left: 32px; margin-right: 6px; }
+.feature .strip { margin-block: 14px 8px; }
+.feature [role=slider] { padding-block: 10px 16px; }
+.feature .tip { top: 100%; bottom: auto; }
+.feature .strip:has(.tip)::after { width: 1px; box-shadow: none; }
+.plot { position: relative; height: 112px; }
 .plot svg { position: absolute; width: 100%; height: 100%; color: var(--accent); }
-.plot div { position: absolute; height: 100%; }
-.plot strong, .plot time {
+.guides span { position: absolute; height: 100%; border-left: 1px dotted var(--line); }
+.plot > span { position: absolute; width: 100%; border-top: 1px solid var(--line); font: 12px/0 var(--font-mono), monospace; color: var(--muted); text-indent: -30px; }
+.plot i {
   position: absolute;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  font: bold 16px var(--font-mono), monospace;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%,-50%);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--surface-paper);
 }
-.plot strong { padding: 2px 5px; color: var(--accent); background: var(--surface-paper); }
-.plot .unrated { color: var(--muted); font-size: 12px; }
-.plot time { top: calc(100% + 42px); width: 62px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.plot .unrated { background: var(--surface-paper); border: 2px solid var(--muted); }
 
 .fives { min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 30px; }
 .switch { display: flex; width: fit-content; margin: 20px 0; border: 1px solid var(--muted); border-radius: 24px; }
@@ -216,19 +223,30 @@
 .season tbody tr:last-child { border-top: 2px solid; font-weight: bold; }
 .season th, .season td { padding-block: 10px; }
 .season th:first-child { width: 10%; }
-.season :is(th,td):nth-child(3) { padding-left: 5%; width: 47.5%; }
+.season :is(th,td):nth-last-child(-n+2) { width: 17%; text-align: center; }
 .season tbody { font: 14px var(--font-mono), monospace; }
-.share { display: grid; grid-template-columns: 1fr 13ch; align-items: center; text-align: right; }
-.share b { display: inline-block; min-width: 4ch; }
-.rail { position: relative; border-top: 1px solid var(--line); margin-inline: 8px; }
-.rail i { position: absolute; aspect-ratio: 1; border-radius: 50%; background: var(--accent); transform: translate(-50%,-50%); }
-.season td:last-child i { background: var(--foreground); }
+.share { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+.share b { min-width: 4ch; text-align: right; }
+.share span { min-width: 7ch; text-align: left; color: var(--muted); }
+.axis, .rail { margin-inline: 16px; }
+.axis { display: flex; justify-content: space-between; font: 12px var(--font-mono), monospace; color: var(--muted); }
+.rail { pointer-events: none; position: relative; border-top: 1px solid var(--line); }
+.rail span { position: absolute; height: 2px; top: -1px; background: var(--muted); }
+.solid, .ring, .backing { display: inline-block; width: 10px; aspect-ratio: 1; border-radius: 50%; }
+.solid { background: var(--accent); }
+.ring { border: 2px solid; }
+.rail i { position: absolute; max-width: 32px; transform: translate(-50%,-50%); }
+.backing { background: var(--background); }
+
 @media (max-width: 800px) {
   .scale, .run { grid-template-columns: 1fr; gap: 10px; }
+  .run .tip { top: 100%; bottom: auto; }
   .track i { border-left-width: 2px; }
   .years { font-size: 12px; }
   .rowTitle { font-size: 16px; }
   .rowTitle .poster { width: 26px; }
+  .rowTitle > span:last-child { font-size: 12px; }
+  .average { margin-left: 7px; padding-left: 7px; }
   .grid { grid-template-columns: minmax(0,1fr); gap: 16px; }
   .feature { padding: 14px 8px; }
   .feature .rowTitle { padding-left: 8px; }
@@ -236,14 +254,14 @@
   .switch label { padding-inline: 10px; }
   .result { font-size: 16px; }
   .result strong { font-size: 27px; }
-  .season th { font-size: 14px; }
+  .season th { font-size: 12px; }
   .season th button { white-space: nowrap; }
-  .season th:not(:first-child) { text-align: center; }
-  .share { grid-template-columns: 1fr; gap: 12px; text-align: center; font-size: 12px; }
-  .season th:first-child { width: 17%; }
-  .season :is(th,td):nth-child(3) { width: 44%; }
-  .rail { margin: 10px 14px 0; }
-  .season tr:last-child .rail { margin-block: 14px 6px; }
+  .season tbody { font-size: 12px; }
+  .season th:first-child { width: 15%; }
+  .season :is(th,td):nth-last-child(-n+2) { width: 19%; }
+  .share { flex-direction: column; gap: 0; align-items: center; }
+  .share b, .share span { text-align: center; }
+  .axis span:nth-child(2) { display: none; }
   .calendars { gap: 14px; }
   .calendar { padding: 12px; }
   .marks { height: 11px; }
