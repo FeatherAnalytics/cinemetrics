@@ -12,7 +12,6 @@ import {
   topNSimilar,
   filterRecommendations,
   scoreCandidates,
-  tasteVector,
   type Picks,
   type Recommendation,
   type CandidateMetadata,
@@ -20,11 +19,7 @@ import {
 import type { Filters } from "@/lib/store";
 import type { Film } from "@/lib/types";
 import { canonicalGenre } from "@/lib/palette";
-import {
-  contrastiveExplain,
-  type ExplainContext,
-  type Reason,
-} from "@/lib/explainClient";
+import { diaryConnections } from "@/lib/explainClient";
 import { FilmCard } from "./FilmCard";
 import { hairline, useTheme } from "@/lib/theme";
 
@@ -142,15 +137,17 @@ async function fetchRecs(
   films: Map<number, Film>,
   watches: { tmdb_id: number; rating: number | null }[],
   dashFilters: Filters,
-): Promise<{ recs: Recommendation[]; reasons: Record<number, Reason[]>; boostCount: number; fillLabel: string; namesUnavailable: boolean }> {
+): Promise<{ recs: Recommendation[]; reasons: Record<number, string>; boostCount: number; fillLabel: string; namesUnavailable: boolean }> {
   if (!R2_URL) return { recs: [], reasons: {}, boostCount: 0, fillLabel: "", namesUnavailable: false };
-  const { data } = await loadEmbeddings(R2_URL, embeddingsVersion.version);
+  const [{ data }, index] = await Promise.all([
+    loadEmbeddings(R2_URL, embeddingsVersion.version),
+    loadFilterIndex(R2_URL, embeddingsVersion.version),
+  ]);
   const TARGET = 10;
   let finalRecs: Recommendation[] = [];
   let boostCount = 0;
   let fillLabel = "";
   let namesUnavailable = false;
-  const taste = tasteVector(data, watches);
 
   if (state.mode === "similar" && state.sourceTmdbId) {
     const excludeIds = state.hideRated
@@ -175,7 +172,6 @@ async function fetchRecs(
       let boosted = eligible;
       let rest = pool.filter((r) => !matchesDashboardFilters(r.metadata, dashFilters));
       if (hasNameFilters(dashFilters)) {
-        const index = await loadFilterIndex(R2_URL, embeddingsVersion.version);
         namesUnavailable = index === null;
         if (index) {
           const named = matchNames(index, dashFilters);
@@ -205,21 +201,7 @@ async function fetchRecs(
     }
   }
 
-  const explainCtx: ExplainContext | null = taste && data.featureNames ? {
-    taste,
-    featureNames: data.featureNames,
-    watches: watches.filter((w) => w.rating != null) as { tmdb_id: number; rating: number }[],
-    vectors: data.vectors,
-    metadata: data.metadata,
-  } : null;
-  const reasons: Record<number, Reason[]> = {};
-  for (const r of finalRecs) {
-    const vec = data.vectors[r.tmdb_id];
-    reasons[r.tmdb_id] = explainCtx && vec
-      ? contrastiveExplain(vec, r.metadata, explainCtx)
-      : [];
-  }
-
+  const reasons = diaryConnections(finalRecs, data.vectors, films, watches, index);
   return { recs: finalRecs, reasons, boostCount, fillLabel, namesUnavailable };
 }
 
@@ -298,7 +280,7 @@ export function RecommendDrawer() {
     [watchlist],
   );
   const [recs, setRecs] = useState<Recommendation[]>([]);
-  const [reasonsMap, setReasonsMap] = useState<Record<number, Reason[]>>({});
+  const [reasonsMap, setReasonsMap] = useState<Record<number, string>>({});
   const [boostCount, setBoostCount] = useState(0);
   const [fillLabel, setFillLabel] = useState("");
   const [namesUnavailable, setNamesUnavailable] = useState(false);
@@ -607,9 +589,8 @@ export function RecommendDrawer() {
                   <div className="min-w-[200px] md:min-w-0">
                     <FilmCard
                       metadata={r.metadata}
-                      score={r.score}
                       cosineScore={r.cosineScore}
-                      reasons={reasonsMap[r.tmdb_id] ?? []}
+                      connection={reasonsMap[r.tmdb_id]}
                       onWatchlist={watchlistIds.has(r.tmdb_id)}
                     />
                   </div>

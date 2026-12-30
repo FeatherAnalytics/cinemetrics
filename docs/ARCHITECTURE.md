@@ -225,10 +225,7 @@ adds the second, and "Deep cuts" applies the balanced score to films with under 
 
 The browser ([`web/src/lib/recommend.ts`](../web/src/lib/recommend.ts)) filters and samples those
 scores, so recommendations respond live to the dashboard filters. Films matching the filters come
-first. Actor, keyword and franchise need `filters-v1.json`, which loads only when one of them is
-on; any room left goes to films most like the matching ones already watched. It also computes the cosine
-similarity behind "more like this", and a rating-weighted taste vector for the "Why this film"
-copy in [`web/src/lib/explainClient.ts`](../web/src/lib/explainClient.ts).
+first. Actor, keyword and franchise matches use the exact names in `filters-v1.json`. Any room left goes to films most like the matching ones already watched. The drawer also reads that index for card captions. [`explainClient.ts`](../web/src/lib/explainClient.ts) looks for a diary film last rated at least four stars with a shared series, director, subject or actor, using cosine similarity to choose between comparable matches. The caption describes that connection independently of the ranking. If the index is unavailable, director credits still work.
 
 [`scripts/eval_recs.py`](../scripts/eval_recs.py) tests the ranking on later ratings and on the
 watchlist, against IMDb ratings weighted by vote count. Neither is a training input for

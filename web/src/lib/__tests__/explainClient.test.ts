@@ -1,78 +1,33 @@
-import { describe, expect, it } from "vitest";
-import { contrastiveExplain, type ExplainContext } from "../explainClient";
-import type { CandidateMetadata, SparseVec } from "../recommend";
+import { expect, it } from "vitest";
+import { diaryConnections } from "../explainClient";
+import type { CandidateMetadata } from "../recommend";
 
-function meta(over: Partial<CandidateMetadata> = {}): CandidateMetadata {
-  return {
-    title: "Target",
-    year: 2020,
-    genres: "Horror, Drama",
-    runtime: 120,
-    rated: "R",
-    language: "en",
-    production_countries: "US",
-    metascore: 80,
-    rt_rating: 85,
-    imdb_rating: 8.0,
-    imdb_id: "tt1",
-    poster: null,
-    ...over,
-  };
-}
+const metadata: CandidateMetadata = {
+  title: "Candidate", year: null, genres: "Horror, Mystery", runtime: null, rated: "",
+  language: "", production_countries: "", metascore: null, rt_rating: null, imdb_rating: null, imdb_id: "", poster: null,
+};
+const film = { tmdb_id: 1, title: "Neighbor", genres: ["Mystery", "Horror"], keywords: ["folk horror"],
+  actors: null, collection: null, director: null };
+const vectors = { 1: { idx: [1], val: [1] }, 2: { idx: [1, 2], val: [0.8, 0.6] }, 3: { idx: [1], val: [1] } };
+const index = { actors: {}, franchises: {}, keywords: { "folk horror": [3], anxious: [3] } };
+const recs = [{ tmdb_id: 3, metadata }];
+const films = new Map([[1, film], [2, { ...film, tmdb_id: 2, title: "Higher rated" }]]);
+const watches = [{ tmdb_id: 1, rating: 80 }, { tmdb_id: 2, rating: 100 }];
 
-const FEATURE_NAMES = [
-  "kw:dystopia", "kw:cult", "genre:Horror", "genre:Drama", "director:Aster",
-];
+it("names the closer of two well-rated films with the same subject and reports its actual rating", () => {
+  expect(diaryConnections(recs, vectors, films, watches, index)[3]).toBe("Folk horror, like Neighbor (I rated it 4★).");
+  expect(diaryConnections(recs, vectors, films, [...watches, { tmdb_id: 1, rating: 70 }], index)[3]).toContain("Higher rated");
+});
 
-function makeCtx(overrides: Partial<ExplainContext> = {}): ExplainContext {
-  return {
-    taste: [0.8, 0.1, 0.5, 0.2, 0.3],
-    featureNames: FEATURE_NAMES,
-    watches: [
-      { tmdb_id: 10, rating: 90 },
-      { tmdb_id: 20, rating: 85 },
-    ],
-    vectors: {
-      10: { idx: [0, 2], val: [0.5, 0.3] },
-      20: { idx: [0, 3], val: [0.4, 0.2] },
-    },
-    metadata: {
-      10: meta({ title: "Film A", tmdb_id: 10 } as never),
-      20: meta({ title: "Film B", tmdb_id: 20 } as never),
-    },
-    ...overrides,
-  };
-}
+it("omits fragments, moods, cross-genre coincidences, distant neighbors and the film itself", () => {
+  const both = new Map([[1, { ...film, keywords: ["and", "anxious", "folk horror"] }]]);
+  expect(diaryConnections(recs, vectors, both, watches, { ...index, keywords: { and: [3], anxious: [3] } })).toEqual({});
+  expect(diaryConnections([{ tmdb_id: 3, metadata: { ...metadata, genres: "Documentary, Horror, Mystery" } }], vectors, both, watches, index)).toEqual({});
+  expect(diaryConnections(recs, { ...vectors, 3: { idx: [9], val: [1] } }, both, watches, index)).toEqual({});
+  expect(diaryConnections([{ tmdb_id: 1, metadata }], vectors, both, watches, { ...index, keywords: { "folk horror": [1] } })).toEqual({});
+});
 
-describe("contrastiveExplain", () => {
-  it("a dominant keyword dimension yields a keyword reason first", () => {
-    const filmVec: SparseVec = { idx: [0], val: [0.9] };
-    const ctx = makeCtx({ taste: [1, 0, 0, 0, 0] });
-    const reasons = contrastiveExplain(filmVec, meta(), ctx);
-    expect(reasons[0].type).toBe("keyword");
-    expect(reasons[0].text).toContain("dystopia");
-  });
-
-  it("a dominant genre dimension yields a genre reason", () => {
-    const filmVec: SparseVec = { idx: [2], val: [0.9] };
-    const ctx = makeCtx({ taste: [0, 0, 1, 0, 0] });
-    const reasons = contrastiveExplain(filmVec, meta(), ctx);
-    expect(reasons[0].type).toBe("genre");
-    expect(reasons[0].text).toContain("Horror");
-  });
-
-  it("keyword reason names two watched films with that dimension", () => {
-    const filmVec: SparseVec = { idx: [0], val: [0.9] };
-    const ctx = makeCtx({ taste: [1, 0, 0, 0, 0] });
-    const reasons = contrastiveExplain(filmVec, meta(), ctx);
-    expect(reasons[0].text).toContain("Film A");
-    expect(reasons[0].text).toContain("Film B");
-  });
-
-  it("returns empty when the film has no positive contributions", () => {
-    const filmVec: SparseVec = { idx: [0], val: [0.5] };
-    const ctx = makeCtx({ taste: [-1, 0, 0, 0, 0] });
-    const reasons = contrastiveExplain(filmVec, meta({ metascore: null, rt_rating: null, imdb_rating: null }), ctx);
-    expect(reasons).toHaveLength(0);
-  });
+it("can credit a co-director even if the optional name index fails", () => {
+  expect(diaryConnections([{ tmdb_id: 3, metadata: { ...metadata, director: "A, B" } }], vectors,
+    new Map([[1, { ...film, director: "B, C" }]]), watches, null)[3]).toContain("B directed both");
 });
