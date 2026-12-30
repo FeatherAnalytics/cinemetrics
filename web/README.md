@@ -1,6 +1,6 @@
 # cinemetrics web
 
-The [cinemetrics](../README.md) home page is a film diary with poster slices, viewing histories and directors. The cross-filtered dashboard lives at `/explore/`, stories at `/s/<id>/`, and the Lab at `/lab/`. The home page’s recommendation link opens the drawer at `/explore/#recommend`.
+The [cinemetrics](../README.md) home page is a film diary with poster slices, viewing histories and directors. The cross-filtered dashboard lives at `/explore/`, stories at `/s/<id>/`, and the Lab at `/lab/`. On Home, “Plan a movie night” opens `/movie-night/` and “Discover films” opens the recommendations drawer at `/explore/#recommend`.
 
 ## How it works
 

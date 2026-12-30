@@ -347,5 +347,4 @@ button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans),
 .timeTicks span { white-space: nowrap; position: absolute; transform: translateX(-50%); }
 .timeTicks span::after { content: ""; display: block; margin: auto; height: 6px; width: 1px; background: currentColor; }
 .homeNav { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 14px; font-size: 14px; }
-.homeNav a:first-child { text-decoration: underline; }
-.homeNav a:last-child { padding: 5px 10px; border: 1px solid var(--muted); border-radius: 5px; }
+.homeNav a { text-decoration: underline; }

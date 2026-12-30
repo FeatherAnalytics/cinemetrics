@@ -1,4 +1,4 @@
 import { shareCard } from "@/lib/shareCard";
 
 export const dynamic = "force-static";
-export function GET() { return shareCard(true); }
+export function GET() { return shareCard("explore"); }
