@@ -275,9 +275,9 @@ function CredibilityPanel({ tokens }: { tokens: ReturnType<typeof useTheme>["tok
       <p className="mt-2 text-[11px] leading-relaxed" style={{ color: tokens.ink.muted }}>
         Right order: given two films I rated differently, how often the ranker puts the
         one I rated higher first, across {films.toLocaleString()} films it had not seen
-        yet. Watchlist: how many of the {watchlist.films} films on my watchlist reach its
-        top {watchlist.top} of {watchlist.pool.toLocaleString()}. The ranker never sees
-        the watchlist.
+        yet. Watchlist: how many of the {watchlist.films} watchlist films it can recommend
+        reach its top {watchlist.top} of {watchlist.pool.toLocaleString()}. The ranker is never
+        told which films are on the list.
       </p>
     </details>
   );

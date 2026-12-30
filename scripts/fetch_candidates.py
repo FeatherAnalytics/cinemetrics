@@ -1,8 +1,9 @@
 """Fetch candidate films from TMDB for the recommendation pool.
 
-Two sources:
-1. TMDB /movie/{id}/similar for each rated film (taste graph)
-2. TMDB /movie/popular and /movie/top_rated (broad backfill)
+Three sources:
+1. The watchlist itself, so its films can be recommended and checked by eval_recs.py
+2. TMDB /movie/{id}/similar for each rated or watchlisted film (taste graph)
+3. TMDB /movie/popular and /movie/top_rated (broad backfill)
 
 Deduplicates against existing film_enrichment.csv and candidate_enrichment.csv.
 Enriches new candidates via TMDB + OMDb and writes candidate_enrichment.csv.
@@ -266,20 +267,18 @@ def _seed_ids() -> set[int]:
 
 
 def _admit(
+    watchlist_ids: set[int],
     similar_ids: set[int],
     popular_ids: list[int],
     top_rated_ids: list[int],
     existing: set[int],
 ) -> list[tuple[int, str]]:
-    """Pick at most MAX_ADMIT new candidates, similar first."""
+    """Pick at most MAX_ADMIT new candidates: watchlist, then similar, then the lists."""
     admitted: list[tuple[int, str]] = []
     seen = set(existing)
-    for tid in sorted(similar_ids - seen):
-        if len(admitted) >= MAX_ADMIT:
-            break
-        admitted.append((tid, "similar"))
-        seen.add(tid)
-    tagged = [(t, "popular") for t in popular_ids] + [(t, "top_rated") for t in top_rated_ids]
+    tagged = [(t, "watchlist") for t in sorted(watchlist_ids)]
+    tagged += [(t, "similar") for t in sorted(similar_ids)]
+    tagged += [(t, "popular") for t in popular_ids] + [(t, "top_rated") for t in top_rated_ids]
     for tid, source in tagged:
         if len(admitted) >= MAX_ADMIT:
             break
@@ -350,10 +349,11 @@ def main() -> None:
     popular_ids = _fetch_list("movie/popular", pages=LIST_PAGES)
     top_rated_ids = _fetch_list("movie/top_rated", pages=LIST_PAGES)
 
-    admitted = _admit(similar_ids, popular_ids, top_rated_ids, existing)
+    watchlist_ids = read_id_set(WATCHLIST_SEED)
+    admitted = _admit(watchlist_ids, similar_ids, popular_ids, top_rated_ids, existing)
     new_ids = [tid for tid, _ in admitted]
     sources = dict(admitted)
-    all_discovered = similar_ids | set(popular_ids) | set(top_rated_ids)
+    all_discovered = watchlist_ids | similar_ids | set(popular_ids) | set(top_rated_ids)
     skipped = len(all_discovered - existing) - len(new_ids)
     print(f"candidates: {len(new_ids)} admitted (max {MAX_ADMIT}), "
           f"{skipped} skipped, {len(pending)} to retry")
@@ -398,6 +398,7 @@ def main() -> None:
         # something.
         for tmdb_id, row in repaired.items():
             if row and (has_omdb_data(row) or is_terminal(row)):
+                row["source"] = rows[index[tmdb_id]].get("source", "")
                 rows[index[tmdb_id]] = row
                 retried += 1
 

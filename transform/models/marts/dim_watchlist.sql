@@ -1,14 +1,14 @@
 -- One row per film on the Letterboxd watchlist, keyed by tmdb_id: the list
 -- itself from the watchlist seed, every attribute from the enrichment seeds.
 --
--- SNAPSHOT, NOT HISTORY (inherited from stg_watchlist): the export records what
+-- SNAPSHOT, NOT HISTORY (inherited from stg_watchlist): the seed records what
 -- is on the list now plus the date each film was added. Removals are recorded
 -- nowhere, so nothing that depends on films LEAVING the list can be derived
 -- here -- no conversion rate, no time-to-watch.
 --
 -- Enrichment arrives from two seeds because a watchlist film can sit in either
 -- pool. film_enrichment covers the handful already watched (see `watched`);
--- candidate_enrichment covers the rest, backfilled by scripts/enrich_watchlist.py.
+-- candidate_enrichment covers the rest, backfilled by scripts/fetch_candidates.py.
 -- film_enrichment wins where both have a row: it prefers OMDb for genres and
 -- runtime, which is the same source dim_film reports, so a film that appears in
 -- both marts does not describe itself two different ways.
@@ -41,7 +41,7 @@ with enrichment as (
 -- Films on the list that have nonetheless been watched. Letterboxd does not
 -- remove a film from the watchlist when it is logged, and the reader does so
 -- only inconsistently, so the list is NOT a clean unwatched set. Flagged rather
--- than filtered: dropping them would quietly disagree with the 136 the export
+-- than filtered: dropping them would quietly disagree with the count Letterboxd
 -- reports, and any chart that wants only the true backlog can filter on this.
 watched_ids as (
     select distinct tmdb_id from {{ ref('fct_watches') }}
@@ -53,7 +53,7 @@ select
     w.title,
     w.release_year,
     -- The full date where TMDB has one, for the release-date barcode. The year
-    -- stays authoritative for binning: it comes from the watchlist export, which
+    -- stays authoritative for binning: it comes from the watchlist itself, which
     -- is what the reader actually saw when they added the film.
     e.release_date,
     w.added_date,

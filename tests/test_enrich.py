@@ -204,7 +204,7 @@ def test_candidate_csv_columns_ends_with_omdb_status_and_source():
             {"prefer_omdb": True, "omdb_countries": True, "include_lang_collection": True},
             "FILM_CSV_COLUMNS",
         ),
-        (  # scripts/fetch_candidates.py, scripts/enrich_watchlist.py
+        (  # scripts/fetch_candidates.py
             {
                 "prefer_omdb": True, "omdb_countries": True, "include_lang_collection": True,
                 "include_candidate_meta": True,
@@ -258,7 +258,7 @@ def test_strict_writer_rejects_a_key_no_column_accepts():
 
 
 def test_candidate_row_writes_under_strict_with_the_real_call_shape():
-    """fetch_candidates.py and enrich_watchlist.py both write with strict=True.
+    """fetch_candidates.py writes with strict=True.
 
     Every key the builder emits for that call shape must have a column in
     CANDIDATE_CSV_COLUMNS, or strict=True raises on every write -- trading the

@@ -22,8 +22,6 @@ def _load(name: str, filename: str):
 
 
 fc = _load("fetch_candidates_mod", "fetch_candidates.py")
-# The other writer that appends to candidate_enrichment.csv.
-ew = _load("enrich_watchlist_mod", "enrich_watchlist.py")
 
 
 @pytest.fixture
@@ -139,18 +137,3 @@ def test_new_candidate_row_writes_under_the_seeds_real_header(cache_dir, monkeyp
     written = dict(zip(header, next(csv.reader(io.StringIO(out.getvalue()))), strict=True))
     assert written["title"] == "Fake Film"
     assert written["poster_path"] == "/abc123.jpg"
-
-
-def test_both_candidate_writers_produce_the_same_row(cache_dir, monkeypatch):
-    """enrich_watchlist.py appends to the same seed as fetch_candidates.py.
-
-    Two writers, one file: if their flags drift apart, one of them starts
-    writing rows of a different shape into a committed seed.
-    """
-    monkeypatch.setattr(fc, "_tmdb_get", lambda *a, **k: DETAIL)
-    monkeypatch.setattr(ew, "tmdb_get", lambda *a, **k: DETAIL)
-    monkeypatch.setattr(ew, "CACHE", cache_dir / "watchlist")
-
-    fc_row = fc._enrich_tmdb(444)
-    fc_row.pop("omdb_status", None)
-    assert ew._enrich(444) == fc_row

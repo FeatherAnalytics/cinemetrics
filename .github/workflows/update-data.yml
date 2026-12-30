@@ -65,6 +65,12 @@ jobs:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
           LETTERBOXD_USER: ${{ secrets.LETTERBOXD_USER }}
+      # Before the candidates, which it feeds. Warns and keeps the last good list if
+      # Letterboxd cannot be read.
+      - name: Sync watchlist
+        run: uv run python scripts/sync_watchlist.py
+        env:
+          LETTERBOXD_USER: ${{ secrets.LETTERBOXD_USER }}
       # Deliberately NOT gated on new watches. Nothing this script does depends on
       # one: TMDB's popular and top-rated lists move nightly, and the committed
       # seed holds thousands of rows still waiting for the OMDb half they never
@@ -179,7 +185,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add transform/seeds/film_log.csv transform/seeds/film_enrichment.csv transform/seeds/candidate_enrichment.csv transform/seeds/poster_slices.csv web/public/data/cinemetrics.json web/public/data/embeddings-version.json web/public/data/story-stats.json web/public/data/recs-eval.json
+          git add transform/seeds/film_log.csv transform/seeds/watchlist.csv transform/seeds/film_enrichment.csv transform/seeds/candidate_enrichment.csv transform/seeds/poster_slices.csv web/public/data/cinemetrics.json web/public/data/embeddings-version.json web/public/data/story-stats.json web/public/data/recs-eval.json
           # Figures quoted in the docs move with the data, so they land in the
           # same commit. overview.md feeds the published dbt docs landing page.
           git add docs/ARCHITECTURE.md transform/models/overview.md README.md

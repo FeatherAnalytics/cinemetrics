@@ -15,7 +15,7 @@ from ingest.letterboxd_film_page import (
 )
 
 PAGE = """
-<html><body>
+<html><head><meta property="og:type" content="video.movie"></head><body>
   <section class="production-masthead"><h1>The Witch</h1></section>
   <p class="text-link">
     <a href="https://www.imdb.com/title/tt4263482/maindetails"

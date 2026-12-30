@@ -132,7 +132,7 @@ flowchart LR
 ```
 <!--lineage:end-->
 
-[`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) builds a one-time snapshot from the Letterboxd export. It flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). The WL badge on recommendation cards uses it, and `eval_recs.py` checks the ranking against it. The nightly pipeline does not sync the list with Letterboxd.
+[`sync_watchlist.py`](../scripts/sync_watchlist.py) rewrites `watchlist.csv` each night from the public Letterboxd watchlist. The page has no added date, so a new film gets the date the sync first saw it, and a failed read keeps the last good list. The list flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). The WL badge on recommendation cards uses it, and `eval_recs.py` checks the ranking against it. Listed films and films TMDB calls similar to them join the recommendation pool, but the ranking models are never told which films are on the list.
 
 Current scale: <!--stat:watches-->837<!--/stat--> watches, <!--stat:films-->700<!--/stat--> films, <!--stat:candidates-->61,964<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->45<!--/stat--> data tests.
 
@@ -231,7 +231,7 @@ similarity behind "more like this", and a rating-weighted taste vector for the "
 copy in [`web/src/lib/explainClient.ts`](../web/src/lib/explainClient.ts).
 
 [`scripts/eval_recs.py`](../scripts/eval_recs.py) tests the ranking on later ratings and on the
-watchlist snapshot, against IMDb ratings weighted by vote count. Neither is a training input for
+watchlist, against IMDb ratings weighted by vote count. Neither is a training input for
 the scores they check. The interest model predicts what I pick, not how I rate it, and the overall
 edge over weighted IMDb is small. An earlier k-NN taste
 predictor did not beat critic scores and remains an offline tool

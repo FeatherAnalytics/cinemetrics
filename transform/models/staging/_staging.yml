@@ -57,7 +57,7 @@ models:
         description: TMDB film identifier — the primary film key.
         tests: [unique, not_null]
       - name: added_date
-        description: Date the film was added to the watchlist.
+        description: Date the film was added to the watchlist, or first seen by the nightly sync.
         tests: [not_null]
 
   - name: stg_candidate_enrichment
