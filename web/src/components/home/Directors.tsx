@@ -3,7 +3,7 @@ import { wrapTab } from "@/lib/dialog";
 import { Strip } from "./Strip";
 import { mean } from "@/lib/statsChart";
 import { Poster } from "./art";
-import { busiestWindow, drawDirectors, ratingLabel, type Diary, type RatedFilm } from "./diary";
+import { busiestWindow, dateLabel, drawDirectors, ratingLabel, type Diary, type RatedFilm } from "./diary";
 import s from "./diary.module.css";
 
 type Selection = { title: string; films: RatedFilm[] };
@@ -32,7 +32,6 @@ function FilmList({ films }: Pick<Selection, "films">) {
 }
 
 const day = 86_400_000;
-const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
 function WatchTimeline({ films, watches }: Pick<Selection, "films"> & Pick<Diary, "watches">) {
   const [zoom, setZoom] = useState(false);

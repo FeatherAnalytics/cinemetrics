@@ -6,6 +6,9 @@ import type { Film, Watch } from "@/lib/types";
 export type Title = Pick<Film, "tmdb_id" | "title" | "year" | "poster" | "slice">;
 type Log = { films: (Title & Pick<Film, "director" | "runtime">)[]; watches: Watch[] };
 type Screening = { film: Title; date: string; rating: number | null };
+
+export const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
 export function ratingLabel(rating: number | null) {
   if (rating == null) return "Unrated";
   return (rating === 10 ? "½" : String(rating / 20).replace(".5", "½")) + " ★";

@@ -5,13 +5,11 @@ import { explorerParams } from "@/lib/explorerParams";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/lib/theme";
-import { drawFilms, ratingLabel, runtimeFigure, type Diary } from "./diary";
+import { dateLabel, drawFilms, ratingLabel, runtimeFigure, type Diary } from "./diary";
 import { Barcode, Poster } from "./art";
 import { Directors } from "./Directors";
 import { PosterStrip, Strip } from "./Strip";
 import s from "./diary.module.css";
-
-const dateLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 function RatingBars({ counts }: { counts: number[] }) {
   const peak = Math.max(...counts);
@@ -32,14 +30,13 @@ function RatingBars({ counts }: { counts: number[] }) {
 
 function Overview({ watches, filmCount, years, runtimeMinutes, missingRuntimes, ratingCounts }: Diary) {
   const screen = runtimeFigure(runtimeMinutes);
-  const unknown = watches.length > 0 && missingRuntimes === watches.length;
   return (
     <>
       <div className={s.totals}>
         <div><strong>{watches.length}</strong> {watches.length === 1 ? "watch" : "watches"}</div>
         <div><strong>{filmCount}</strong> {filmCount === 1 ? "film" : "films"}</div>
-        <div className={s.runtime}><strong>{unknown ? "—" : screen.value}</strong> {unknown ? "Runtime unknown" : <>{screen.label}<span className="sr-only"> watched</span></>}
-          {missingRuntimes > 0 && !unknown && <small>Known runtimes only</small>}
+        <div className={s.runtime}><strong>{screen.value}</strong> {screen.label}<span className="sr-only"> watched</span>
+          {missingRuntimes > 0 && <small>Known runtimes only</small>}
         </div>
         <RatingBars counts={ratingCounts} />
       </div>
@@ -136,7 +133,7 @@ function ReturnFilms({ favorites, ranked, startYear, endYear }: Diary) {
   }
 
   return (
-    <section className={s.runs}>
+    <section>
       <h2>Films I return to</h2>
       {groups.map(({ label, rows, fixed }) => rows.length > 0 && (
         <div key={label}>
