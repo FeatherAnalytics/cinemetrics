@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import { formatScreenTime } from "@/lib/stats";
 import { explorerParams } from "@/lib/explorerParams";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -13,12 +14,35 @@ import s from "./diary.module.css";
 
 const dateLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-function Overview({ watches, filmCount, years }: Diary) {
+function RatingBars({ counts }: { counts: number[] }) {
+  const peak = Math.max(...counts);
+  if (!peak) return null;
+  const label = (i: number) => ratingLabel((i + 1) * 10) + " · " + counts[i] + (counts[i] === 1 ? " watch" : " watches");
+  return (
+    <div className={s.histogram}>
+      <Strip label="Watches by half-star rating" positions={counts.map((_, i) => (i + .5) / counts.length)}
+        describe={label} detail={label}>
+        <div className={s.bars} aria-hidden="true">{counts.map((n, i) =>
+          <i key={i} style={{ height: n ? `max(1px, ${n / peak * 100}%)` : 0 }} />
+        )}</div>
+        <div className={s.ends} aria-hidden="true"><span>½ ★</span><span>5 ★</span></div>
+      </Strip>
+    </div>
+  );
+}
+
+function Overview({ watches, filmCount, years, runtimeMinutes, missingRuntimes, ratingCounts }: Diary) {
+  const screen = formatScreenTime(runtimeMinutes);
+  const unknown = watches.length > 0 && missingRuntimes === watches.length;
   return (
     <>
       <div className={s.totals}>
         <div><strong>{watches.length}</strong> {watches.length === 1 ? "watch" : "watches"}</div>
         <div><strong>{filmCount}</strong> {filmCount === 1 ? "film" : "films"}</div>
+        <div><strong>{unknown ? "—" : screen.value}</strong> {unknown ? "Runtime unknown" : screen.unit + " watched"}
+          {missingRuntimes > 0 && !unknown && <small>Known runtimes only</small>}
+        </div>
+        <RatingBars counts={ratingCounts} />
       </div>
       {watches.length > 0 && (
         <div className={s.overview}>

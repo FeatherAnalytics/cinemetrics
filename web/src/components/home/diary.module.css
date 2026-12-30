@@ -20,7 +20,9 @@
 .brand { font-size: 32px; }
 .calendar strong { color: var(--accent); }
 .totals {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, auto) 1fr;
+  align-items: end;
   gap: clamp(40px, 6vw, 76px);
   margin: 34px 0 20px;
   font: 12px var(--font-mono), monospace;
@@ -29,6 +31,12 @@
   color: var(--muted);
 }
 .totals strong { display: block; color: var(--foreground); font-size: clamp(48px, 6vw, 72px); }
+.totals small { display: block; letter-spacing: normal; text-transform: none; }
+.histogram { justify-self: end; width: min(100%, 210px); }
+.bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: end; gap: 3px; height: 50px; }
+.bars i { background: var(--muted); }
+.ends { display: flex; justify-content: space-between; margin-top: 3px; }
+.histogram .tip { --width: min(200px, 100%); text-transform: none; letter-spacing: normal; color: var(--foreground); }
 .barcode { width: 100%; height: clamp(125px, 16vw, 196px); }
 .markers { display: flex; margin-top: 5px; font: 12px var(--font-mono), monospace; color: var(--muted); }
 .markers > span { container-type: inline-size; }
@@ -300,7 +308,9 @@ button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans),
   .page, .page + :global(footer) { width: calc(100% - 28px); }
   .page { padding-top: 16px; }
   .brand { font-size: 26px; }
-  .totals { margin: 24px 0 16px; }
+  .totals { grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0 16px; }
+  .histogram { grid-column: 1 / -1; width: 100%; }
+  .bars { height: 32px; }
   .markers { font-size: 11px; }
   .dialog { width: 100%; padding: 0 14px 16px; }
   .dialog .heading { padding: 8px 0; }

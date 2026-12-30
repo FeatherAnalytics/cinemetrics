@@ -4,7 +4,7 @@ import { mean } from "@/lib/statsChart";
 import type { Film, Watch } from "@/lib/types";
 
 export type Title = Pick<Film, "tmdb_id" | "title" | "year" | "poster" | "slice">;
-type Log = { films: (Title & Pick<Film, "director">)[]; watches: Watch[] };
+type Log = { films: (Title & Pick<Film, "director" | "runtime">)[]; watches: Watch[] };
 type Screening = { film: Title; date: string; rating: number | null };
 export function ratingLabel(rating: number | null) {
   if (rating == null) return "Unrated";
@@ -84,11 +84,19 @@ export function busiestWindow(times: number[]) {
 }
 
 export function buildDiary(data: Log) {
-  const films = new Map(data.films.map(({ tmdb_id, title, year, poster, slice, director }) =>
-    [tmdb_id, { film: { tmdb_id, title, year, poster, slice }, director }] as const));
+  const films = new Map(data.films.map(({ tmdb_id, title, year, poster, slice, director, runtime }) =>
+    [tmdb_id, { film: { tmdb_id, title, year, poster, slice }, director, runtime }] as const));
   const ordered = data.watches.toSorted((a, b) => a.date.localeCompare(b.date));
+  let runtimeMinutes = 0, missingRuntimes = 0;
+  const ratingCounts = Array<number>(10).fill(0);
   const watches = ordered.map(({ tmdb_id, date, rating }) => {
-    const { film } = films.get(tmdb_id)!;
+    const { film, runtime } = films.get(tmdb_id)!;
+    if (runtime == null) missingRuntimes++;
+    else runtimeMinutes += runtime;
+    if (rating != null) {
+      const bin = Math.round(rating / 10) - 1;
+      if (bin >= 0 && bin < ratingCounts.length) ratingCounts[bin]++;
+    }
     return { film, date, rating };
   });
   const log = Map.groupBy(watches, w => w.film);
@@ -117,7 +125,7 @@ export function buildDiary(data: Log) {
 
   return {
     favorites, ranked, startYear: years[0]?.year ?? 0, endYear: years.at(-1)?.year ?? 0, directors: byDirector(credits),
-    watches, filmCount: log.size, years,
+    watches, filmCount: log.size, years, runtimeMinutes, missingRuntimes, ratingCounts,
   };
 }
 

@@ -5,7 +5,7 @@ import { busiestWindow, buildDiary, drawDirectors, drawFilms } from "./diary";
 
 const film = (tmdb_id: number) => ({
   tmdb_id, title: String(tmdb_id), year: 2000, genres: [tmdb_id === 1 ? "Horror" : "Drama"],
-  poster: null, slice: null, director: null,
+  poster: null, slice: null, director: null, runtime: null,
 });
 const films = Array.from({ length: 7 }, (_, i) => film(i + 1));
 const watch = (tmdb_id: number, date: string, rating: number | null = 70) => ({
@@ -13,6 +13,16 @@ const watch = (tmdb_id: number, date: string, rating: number | null = 70) => ({
 });
 
 describe("film diary", () => {
+  it("counts runtime and half-star ratings independently on every watch", () => {
+    const diary = buildDiary({
+      films: [{ ...film(1), runtime: 90 }, film(2)],
+      watches: [watch(1, "2025-01-01", 10), watch(1, "2025-01-02", null), watch(2, "2025-01-03", 100)],
+    });
+    expect(diary.runtimeMinutes).toBe(180);
+    expect(diary.missingRuntimes).toBe(1);
+    expect(diary.ratingCounts).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+  });
+
   it("counts same-day rewatches and excludes the next window’s first day", () => {
     const times = [0, 0, 29, 30, 59, 59].map(day => day * 86_400_000);
     expect(busiestWindow(times)).toEqual({ best: 0, count: 3 });
