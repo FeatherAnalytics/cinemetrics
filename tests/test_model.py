@@ -1,5 +1,5 @@
 from recommend.encode import FeatureEncoder
-from recommend.model import build_embeddings_export
+from recommend.model import build_embeddings_export, build_filter_index
 
 FILMS = [
     {"tmdb_id": 1, "genres": "Drama, Sci-Fi", "keywords": "dystopia, future, android",
@@ -44,3 +44,17 @@ class TestBuildExport:
                 dense[j] = v
             for j, expected in enumerate(dense_matrix[i]):
                 assert abs(dense[j] - float(expected)) < 5e-4
+
+
+def test_filter_index_lists_candidates_only_under_names_from_watched_films():
+    watched = {"tmdb_id": 1, "actors": "Toni Collette", "keywords": "witch", "collection": "A, B"}
+    candidates = [
+        {"tmdb_id": 2, "actors": "Toni Collette, Someone Else", "keywords": "witch, cat",
+         "collection": "A, B"},
+        {"tmdb_id": 3, "actors": None, "keywords": float("nan"), "collection": None},
+    ]
+    assert build_filter_index([watched, *candidates], n_watched=1) == {
+        "actors": {"Toni Collette": [2]},
+        "keywords": {"witch": [2]},
+        "franchises": {"A, B": [2]},
+    }

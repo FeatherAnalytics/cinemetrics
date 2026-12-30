@@ -222,11 +222,11 @@ def collect_stats() -> dict[str, str]:
     eval_json = ROOT / "web" / "public" / "data" / "recs-eval.json"
     if eval_json.exists():
         ev = json.loads(eval_json.read_text())
-        bl = ev.get("balanced_liked", {})
-        if bl.get("median_rank") is not None:
-            stats["eval_median_rank"] = f"{bl['median_rank']:,}"
-        if bl.get("hit_100") is not None:
-            stats["eval_hit_100"] = f"{round(bl['hit_100'] * 100)}"
+        for ranker in ("balanced", "imdb"):
+            stats[f"eval_pairs_{ranker}"] = f"{ev['pair_accuracy'][ranker] * 100:.1f}"
+            stats[f"eval_watchlist_{ranker}"] = str(ev["watchlist"]["found"][ranker])
+        stats["eval_watchlist_films"] = str(ev["watchlist"]["films"])
+        stats["eval_watchlist_top"] = str(ev["watchlist"]["top"])
 
     return stats
 

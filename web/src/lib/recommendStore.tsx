@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type Dispatch,
 } from "react";
-import type { RecommendationFilters } from "./recommend";
+import type { Picks, RecommendationFilters } from "./recommend";
 
 export type RecommendMode = "similar" | "recommend" | "genre-recommend";
 
@@ -19,15 +19,17 @@ export type RecommendState = {
   genre: string | null;
   filters: RecommendationFilters;
   hideRated: boolean;
-  lambda: number;
+  picks: Picks;
 };
 
-function readLambda(): number {
+const PICKS_KEY = "cinemetrics-recs-picks";
+
+function readPicks(): Picks {
   try {
-    const v = localStorage.getItem("cinemetrics-recs-lambda");
-    if (v != null) { const n = Number(v); if (!isNaN(n)) return n; }
+    const v = localStorage.getItem(PICKS_KEY);
+    if (v === "deep-cuts" || v === "safe") return v;
   } catch { /* private browsing */ }
-  return 2;
+  return "balanced";
 }
 
 export const initialRecommendState: RecommendState = {
@@ -37,7 +39,7 @@ export const initialRecommendState: RecommendState = {
   genre: null,
   filters: {},
   hideRated: true,
-  lambda: 2,
+  picks: "balanced",
 };
 
 type Action =
@@ -47,7 +49,7 @@ type Action =
   | { type: "CLOSE" }
   | { type: "SET_LANGUAGE"; language: "en" | "non-en" | undefined }
   | { type: "TOGGLE_HIDE_RATED" }
-  | { type: "SET_LAMBDA"; lambda: number };
+  | { type: "SET_PICKS"; picks: Picks };
 
 export function recommendReducer(state: RecommendState, action: Action): RecommendState {
   switch (action.type) {
@@ -81,9 +83,9 @@ export function recommendReducer(state: RecommendState, action: Action): Recomme
       return { ...state, filters: { ...state.filters, language: action.language } };
     case "TOGGLE_HIDE_RATED":
       return { ...state, hideRated: !state.hideRated };
-    case "SET_LAMBDA":
-      try { localStorage.setItem("cinemetrics-recs-lambda", String(action.lambda)); } catch { /* private browsing */ }
-      return { ...state, lambda: action.lambda };
+    case "SET_PICKS":
+      try { localStorage.setItem(PICKS_KEY, action.picks); } catch { /* private browsing */ }
+      return { ...state, picks: action.picks };
     default:
       return state;
   }
@@ -97,7 +99,7 @@ type RecommendContextValue = {
 const RecommendCtx = createContext<RecommendContextValue | null>(null);
 
 export function RecommendProvider({ children }: { children: ReactNode }) {
-  const init = useMemo(() => ({ ...initialRecommendState, lambda: readLambda() }), []);
+  const init = useMemo(() => ({ ...initialRecommendState, picks: readPicks() }), []);
   const [state, dispatch] = useReducer(recommendReducer, init);
   return (
     <RecommendCtx.Provider value={{ state, dispatch }}>

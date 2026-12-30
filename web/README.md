@@ -14,7 +14,7 @@ explorer over my Letterboxd history.
 - **Stories** (`src/lib/stories.ts`) compute a finding from the data, set filters or a
   selection, and annotate the relevant charts.
 - **Recommendations** load sparse embeddings from Cloudflare R2 on demand and rank
-  candidates by cosine similarity to a rating-weighted taste vector (`src/lib/recommend.ts`).
+  candidates by the scores trained in `recommend/rank.py` (`src/lib/recommend.ts`).
 
 ## Commands
 

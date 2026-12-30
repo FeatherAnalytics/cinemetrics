@@ -28,7 +28,10 @@ jobs:
       - name: Require final-cut for data updates
         if: github.ref != 'refs/heads/final-cut'
         run: exit 1
+      # A queued run would otherwise check out the commit from when it was queued.
       - uses: actions/checkout@v7
+        with:
+          ref: final-cut
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'

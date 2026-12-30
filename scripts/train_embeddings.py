@@ -12,15 +12,26 @@ import sys
 from pathlib import Path
 
 import duckdb
+import numpy as np
+import pandas as pd
 
 from recommend.encode import FeatureEncoder
-from recommend.model import build_embeddings_export, build_v3_binary, build_v3_metadata
+from recommend.load import load_all_films
+from recommend.model import (
+    build_embeddings_export,
+    build_filter_index,
+    build_v3_binary,
+    build_v3_metadata,
+)
+from recommend.rank import build_features, interest, match, quality
 
 ROOT = Path(__file__).resolve().parents[1]
 SEEDS_DIR = ROOT / "transform" / "seeds"
 DB = ROOT / "data" / "movies.duckdb"
 OUT_DIR = ROOT / "data" / "ml"
 LAST_TRAIN = OUT_DIR / ".last_train"
+# The seeds alone miss a change to the pool, the ranking or the exported fields. Bump for any.
+EXPORT_FORMAT = "5-filter-index"
 VERSION_FILE = ROOT / "web" / "public" / "data" / "embeddings-version.json"
 
 
@@ -34,7 +45,8 @@ def _data_hash() -> str:
     film_hash = _file_hash(SEEDS_DIR / "film_log.csv")
     cand_hash = _file_hash(SEEDS_DIR / "candidate_enrichment.csv")
     enrich_hash = _file_hash(SEEDS_DIR / "film_enrichment.csv")
-    return hashlib.md5(f"{film_hash}:{cand_hash}:{enrich_hash}".encode()).hexdigest()
+    inputs = f"{EXPORT_FORMAT}:{film_hash}:{cand_hash}:{enrich_hash}"
+    return hashlib.md5(inputs.encode()).hexdigest()
 
 
 def _should_train(force: bool = False) -> bool:
@@ -44,39 +56,13 @@ def _should_train(force: bool = False) -> bool:
     return not (LAST_TRAIN.exists() and LAST_TRAIN.read_text().strip() == current)
 
 
-def _load_films(con: duckdb.DuckDBPyConnection) -> tuple[list[dict], dict[int, float]]:
-    rows = con.execute("""
-        select
-            f.tmdb_id, f.imdb_id, f.title, f.release_year,
-            f.genres, f.keywords, f.runtime_min as runtime,
-            f.director, f.actors, f.metascore, f.rt_rating, f.imdb_rating,
-            f.production_countries, f.rated, f.original_language as language,
-            f.poster_path
-        from marts.dim_film f
-    """).fetchdf().to_dict("records")
-
-    ratings_rows = con.execute("""
-        select tmdb_id, max(rating_100) as rating
-        from marts.fct_watches
-        where rating_100 is not null
-        group by tmdb_id
-    """).fetchdf().to_dict("records")
-    ratings = {int(r["tmdb_id"]): float(r["rating"]) for r in ratings_rows}
-
-    return rows, ratings
-
-
-def _load_candidates(con: duckdb.DuckDBPyConnection, rated_ids: set[int]) -> list[dict]:
-    rows = con.execute("""
-        select
-            c.tmdb_id, c.imdb_id, c.title, c.release_year,
-            c.genres, c.keywords, c.runtime_min as runtime,
-            c.director, c.actors, c.metascore, c.rt_rating, c.imdb_rating,
-            c.production_countries, c.rated, c.original_language as language,
-            c.poster_path
-        from marts.dim_candidate c
-    """).fetchdf().to_dict("records")
-    return [r for r in rows if int(r["tmdb_id"]) not in rated_ids]
+def _add_scores(films: pd.DataFrame, pool: np.ndarray, ratings: dict[int, float]) -> None:
+    features = build_features(films, pool)
+    rows = pd.Series(films.index, index=films["tmdb_id"])
+    watched = rows.loc[list(ratings)].to_numpy()
+    predicted = quality(features, watched, np.array(list(ratings.values())))
+    films["quality"] = predicted.round(2)
+    films["match"] = match(predicted, interest(features, watched)).round(2)
 
 
 def _write_version(data_hash: str) -> None:
@@ -94,15 +80,12 @@ def main(force: bool = False) -> None:
 
     print("loading films from DuckDB...")
     con = duckdb.connect(str(DB), read_only=True)
-    rated_films, ratings = _load_films(con)
-    candidates = _load_candidates(con, set(ratings.keys()))
+    films, pool, ratings = load_all_films(con)
     con.close()
+    _add_scores(films, pool, ratings)
 
-    all_films = rated_films + candidates
-    print(
-        f"encoding {len(rated_films)} rated + {len(candidates)} candidates"
-        f" = {len(all_films)} total"
-    )
+    all_films = films.to_dict("records")
+    print(f"encoding {len(films)} films, {len(pool)} of them candidates")
 
     encoder = FeatureEncoder()
     matrix = encoder.fit_transform(all_films)
@@ -130,6 +113,11 @@ def main(force: bool = False) -> None:
 
     v3_meta = OUT_DIR / "metadata-v3.json"
     v3_meta.write_text(json.dumps(build_v3_metadata(all_films)), encoding="utf-8")
+
+    filter_index = build_filter_index(all_films, len(films) - len(pool))
+    (OUT_DIR / "filters-v1.json").write_text(
+        json.dumps(filter_index, separators=(",", ":")), encoding="utf-8"
+    )
 
     data_hash = _data_hash()
     LAST_TRAIN.write_text(data_hash, encoding="utf-8")

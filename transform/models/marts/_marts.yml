@@ -143,7 +143,8 @@ models:
     description: >
       One row per candidate film (recommendation pool, not yet watched). Keyed by
       tmdb_id and mutually exclusive with dim_film. Excludes rows whose OMDb Type
-      is not "movie" (omdb_status = not_a_film).
+      is not "movie" (omdb_status = not_a_film), and shorts: 40 minutes or less, or
+      tagged Short when the runtime is unknown.
     columns:
       - name: tmdb_id
         description: TMDB film identifier — the primary candidate key.
@@ -155,7 +156,11 @@ models:
       - name: release_year
         description: Release year derived from TMDB release_date.
       - name: runtime_min
-        description: Runtime in minutes from the enrichment seed.
+        description: Runtime in minutes from the enrichment seed. Over 40, or NULL when unknown.
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 40
+              inclusive: false
       - name: genres
         description: Comma-separated genre names, canonical spelling (Sci-Fi, not Science Fiction).
       - name: keywords
@@ -185,7 +190,7 @@ models:
       - name: original_language
         description: TMDB original language as ISO 639-1 code.
       - name: collection
-        description: TMDB collection name, if any.
+        description: Umbrella franchise when mapped, as in dim_film, otherwise the TMDB collection. NULL if standalone.
       - name: poster_path
         description: >
           TMDB poster image path, e.g. "/abc123.jpg". NULL when TMDB serves no

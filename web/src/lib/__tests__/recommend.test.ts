@@ -8,9 +8,9 @@ import {
   parseV3Binary,
   topNSimilar,
   filterRecommendations,
-  scoreByTaste,
-  scoreWithPrior,
-  criticPrior,
+  matchNames,
+  mostLike,
+  scoreCandidates,
   tasteVector,
   type EmbeddingData,
   type RecommendationFilters,
@@ -142,19 +142,51 @@ describe("tasteVector", () => {
   });
 });
 
-describe("scoreByTaste", () => {
-  it("scores candidates similar to taste higher", () => {
-    const taste = tasteVector(DATA, [{ tmdb_id: 1, rating: 100 }])!;
-    const scored = scoreByTaste(taste, DATA, new Set([1]));
-    const byId = new Map(scored.map((r) => [r.tmdb_id, r.score]));
-    expect(byId.get(2)!).toBeGreaterThan(byId.get(3)!);
+describe("scoreCandidates", () => {
+  const metadata = {
+    1: { ...METADATA[1], quality: 80, match: 82, imdb_votes: 500_000 },
+    2: { ...METADATA[2], quality: 75, match: 85, imdb_votes: 2_000 },
+    3: METADATA[3],
+  };
+  const order = (picks: "deep-cuts" | "balanced" | "safe") =>
+    scoreCandidates({ metadata }, new Set(), picks)
+      .sort((a, b) => b.score - a.score)
+      .map((r) => r.tmdb_id);
+
+  it("ranks by match, by quality for safe picks, and keeps deep cuts to lesser-seen films", () => {
+    expect(order("balanced")).toEqual([2, 1, 3]);
+    expect(order("safe")).toEqual([1, 2, 3]);
+    expect(order("deep-cuts")).toEqual([2, 3]);
   });
 
-  it("excludes ids and clamps scores at zero", () => {
-    const taste = [-1, 0, 0, 0]; // opposite of film 1's direction
-    const scored = scoreByTaste(taste, DATA, new Set([2]));
-    expect(scored.every((r) => r.tmdb_id !== 2)).toBe(true);
-    expect(scored.every((r) => r.score >= 0)).toBe(true);
+  it("falls back to the Metascore for files published before the ranking", () => {
+    const scored = scoreCandidates({ metadata: { 3: METADATA[3] } }, new Set(), "balanced");
+    expect(scored[0].score).toBe(70);
+  });
+});
+
+describe("matchNames", () => {
+  const index = {
+    actors: { "Toni Collette": [1, 2], "Tony Leung": [3] },
+    keywords: { witch: [2, 3] },
+    franchises: {},
+  };
+  const none = { actor: "", keyword: null, franchise: null };
+
+  it("matches part of an actor's name and requires every filter", () => {
+    expect([...matchNames(index, { ...none, actor: "collette" })]).toEqual([1, 2]);
+    expect([...matchNames(index, { ...none, actor: "ton", keyword: "witch" })]).toEqual([2, 3]);
+    expect(matchNames(index, { ...none, franchise: "MCU" }).size).toBe(0);
+  });
+});
+
+describe("mostLike", () => {
+  it("returns the closest films, leaning toward the ones rated higher", () => {
+    const pool = scoreCandidates(DATA, new Set([1]), "balanced");
+    const ids = (liked: { tmdb_id: number; rating: number }[]) =>
+      mostLike(liked, DATA, pool, 2).map((r) => r.tmdb_id);
+    expect(ids([{ tmdb_id: 1, rating: 90 }])).toEqual([2, 4]);
+    expect(ids([{ tmdb_id: 1, rating: 10 }, { tmdb_id: 3, rating: 90 }])[0]).toBe(3);
   });
 });
 
@@ -188,50 +220,6 @@ describe("filterRecommendations", () => {
   it("applies no filters when empty", () => {
     const result = filterRecommendations(recs, {});
     expect(result).toHaveLength(3);
-  });
-});
-
-describe("scoreWithPrior", () => {
-  it("with lambda=0 the ranking equals pure cosine order", () => {
-    const taste = tasteVector(DATA, [{ tmdb_id: 1, rating: 100 }])!;
-    const cosineOnly = scoreByTaste(taste, DATA, new Set([1]));
-    const withPrior = scoreWithPrior(taste, DATA, new Set([1]), 0);
-    cosineOnly.sort((a, b) => b.score - a.score);
-    withPrior.sort((a, b) => b.score - a.score);
-    expect(withPrior.map((r) => r.tmdb_id)).toEqual(cosineOnly.map((r) => r.tmdb_id));
-  });
-
-  it("with lambda=1 a high-prior low-cosine film outranks a low-prior high-cosine one", () => {
-    const taste = tasteVector(DATA, [{ tmdb_id: 1, rating: 100 }])!;
-    const scored = scoreWithPrior(taste, DATA, new Set([1]), 1);
-    const byId = new Map(scored.map((r) => [r.tmdb_id, r.score]));
-    expect(byId.get(4)!).toBeGreaterThan(byId.get(3)!);
-  });
-
-  it("cosineScore is identical across lambda values", () => {
-    const taste = tasteVector(DATA, [{ tmdb_id: 1, rating: 100 }])!;
-    const at0 = scoreWithPrior(taste, DATA, new Set([1]), 0);
-    const at2 = scoreWithPrior(taste, DATA, new Set([1]), 2);
-    const at4 = scoreWithPrior(taste, DATA, new Set([1]), 4);
-    for (const id of [2, 3, 4]) {
-      const c0 = at0.find((r) => r.tmdb_id === id)!.cosineScore;
-      const c2 = at2.find((r) => r.tmdb_id === id)!.cosineScore;
-      const c4 = at4.find((r) => r.tmdb_id === id)!.cosineScore;
-      expect(c0).toBeCloseTo(c2);
-      expect(c0).toBeCloseTo(c4);
-      expect(Math.min(100, Math.round(c0 * 100))).toBeLessThanOrEqual(100);
-    }
-  });
-});
-
-describe("criticPrior", () => {
-  it("averages available scores", () => {
-    expect(criticPrior(METADATA[1], 0.5)).toBeCloseTo((80/100 + 85/100 + 8.0/10) / 3);
-  });
-
-  it("returns pool mean when no scores", () => {
-    const noScores = { ...METADATA[1], metascore: null, rt_rating: null, imdb_rating: null };
-    expect(criticPrior(noScores, 0.42)).toBeCloseTo(0.42);
   });
 });
 
