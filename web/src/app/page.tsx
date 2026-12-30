@@ -1,10 +1,10 @@
-import { ExplorerApp } from "@/components/ExplorerApp";
-import type { Dataset } from "@/lib/types";
-import dataset from "../../public/data/cinemetrics.json";
+import data from "../../public/data/cinemetrics.json";
+import { buildDiary } from "@/components/home/diary";
+import { FilmDiary } from "@/components/home/FilmDiary";
+import { pageMetadata } from "@/lib/pageMetadata";
 
-// The dataset is known at build time (the pipeline rebuilds the site whenever it
-// changes), so it's imported here in a Server Component and baked into the
-// prerendered HTML — no client fetch, no loading flash, no layout shift.
-export default function Page() {
-  return <ExplorerApp data={dataset as unknown as Dataset} />;
+export const metadata = pageMetadata("Cinemetrics · Film diary", "A personal film diary in poster slices, favorite films, repeat viewings and director histories.", "./");
+
+export default function HomePage() {
+  return <FilmDiary diary={buildDiary(data)} />;
 }

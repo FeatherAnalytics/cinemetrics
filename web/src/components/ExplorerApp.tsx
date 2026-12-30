@@ -11,6 +11,7 @@ import { RecommendDrawer } from "@/components/RecommendDrawer";
 import { FilterBar } from "@/components/FilterBar";
 import { SwimLaneChart, SwimLaneHeartBlurb } from "@/components/SwimLaneChart";
 import { ResidualDotStack } from "@/components/ResidualDotStack";
+import { Season } from "./spooktober/Season";
 import { StreakStripes } from "@/components/StreakStripes";
 import { KeywordBars } from "@/components/KeywordBars";
 import { CountryBars } from "@/components/CountryBars";
@@ -406,6 +407,14 @@ function Explorer() {
   const { storyFocus, activeStory, films, yearBounds, heartLens } = useExplorer();
   const { state: recState, dispatch: recDispatch } = useRecommend();
   const { tokens } = useTheme();
+  useEffect(() => {
+    const openFromLink = () => {
+      if (window.location.hash === "#recommend") recDispatch({ type: "OPEN_RECOMMEND" });
+    };
+    openFromLink();
+    window.addEventListener("hashchange", openFromLink);
+    return () => window.removeEventListener("hashchange", openFromLink);
+  }, [recDispatch]);
   const [drawerOpenRaw, setDrawerOpen] = useState(false);
   const drawerOpen = drawerOpenRaw && !recState.open;
 
@@ -511,30 +520,17 @@ function Explorer() {
             style={{ color: tokens.ink.primary }}
           >
             cinemetrics
-            {/* The period is the way in to /lab. Nothing marks it, by design:
-                the cursor is the only tell, so a reader who runs the pointer
-                across the title finds it and a reader who does not is never
-                told there was anything to miss.
-
-                next/link and not a bare anchor. The site deploys under a
-                basePath of /cinemetrics, which Link prepends and a raw href
-                does not, so an anchor here would 404 in production and work
-                perfectly in dev.
-
-                Labelled for screen readers even though it is hidden from
-                sighted ones. An easter egg may be unadvertised; it may not be
-                a link that announces itself as "period". */}
             <Link
               href="/lab"
-              className="underline underline-offset-2"
+              className="brand-dot"
               prefetch={false}
               aria-label="The cutting room: charts that did not make the page"
-              style={{ color: tokens.accent }}
+              style={{ "--accent": tokens.accent } as React.CSSProperties}
             >
               .
             </Link>
           </h1>
-          <ThemeToggle />
+          <div className="flex items-center gap-4"><Link href="/" prefetch={false} className="text-sm underline">Home</Link><ThemeToggle /></div>
         </div>
         {/* Same sentence the share preview uses, from lib/summary. No instruction
             and no watch total: the stat bar prints that a few inches below, and
@@ -662,6 +658,7 @@ function Explorer() {
               then pin to whatever it first drew at. */}
           <div className="grid grid-cols-1 gap-8">
             <SelectionPanel />
+            {activeStory === "spooktober" && <Season />}
 
             {activeStory === "stats" && (
               <StoryBeats>

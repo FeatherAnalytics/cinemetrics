@@ -1,5 +1,6 @@
 "use client";
 
+import { explorerParams } from "./explorerParams";
 import {
   createContext,
   useCallback,
@@ -347,12 +348,13 @@ export function ExplorerProvider({
       pending.current = null;
       // After a reload, Next can have a different static page behind the same story URL.
       const page = event?.state?.explorerPage;
-      if (page !== undefined && page !== (initialStory ?? "")) {
+      if (page !== undefined && page !== (initialStory ?? "explore")) {
         window.location.reload();
         return;
       }
       const params = new URLSearchParams(window.location.search);
       const pathStory = window.location.pathname.match(/\/s\/([^/]+)\/?$/)?.[1];
+      if (event && !pathStory && !/\/explore\/?$/.test(window.location.pathname)) return;
       const { story, filters } = parseUrlState(params, derived, pathStory);
       const { films } = derived;
       const { language, country, keyword, genreTag, rated, franchise } = filters;
@@ -379,9 +381,11 @@ export function ExplorerProvider({
 
   const viewUrl = useCallback(() => {
     const url = new URL(window.location.href);
-    const base = url.pathname.replace(/\/s\/[^/]+\/?$/, "").replace(/\/?$/, "/");
-    url.pathname = activeStory ? `${base}s/${activeStory}/` : base;
+    const base = url.pathname.replace(/\/(?:explore|s\/[^/]+)\/?$/, "").replace(/\/?$/, "/");
+    url.pathname = activeStory ? `${base}s/${activeStory}/` : `${base}explore/`;
+    const extra = [...url.searchParams].filter(([key]) => !explorerParams.has(key));
     url.search = encodeUrlState(filters, activeStory, derived);
+    for (const [key, value] of extra) url.searchParams.append(key, value);
     if (activeStory === "stats" && diveOpen) url.searchParams.set("dive", "1");
     return url;
   }, [filters, activeStory, derived, diveOpen]);
@@ -396,7 +400,9 @@ export function ExplorerProvider({
     if (url.href === window.location.href) return;
     const write = () => {
       pending.current = null;
-      const state = { explorerPage: initialStory ?? "" };
+      // Not the Next router: it would load the story's own page and remount the
+      // explorer, losing the brush and the focus of whoever is typing.
+      const state = { explorerPage: initialStory ?? "explore" };
       try {
         if (push) window.history.pushState(state, "", url);
         else window.history.replaceState(state, "", url);
