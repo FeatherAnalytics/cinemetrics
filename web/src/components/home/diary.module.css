@@ -18,7 +18,7 @@
 }
 .heading, .month { justify-content: space-between; }
 .brand { font-size: 32px; }
-.brand a, .calendar strong { color: var(--accent); }
+.calendar strong { color: var(--accent); }
 .totals {
   display: flex;
   gap: clamp(40px, 6vw, 76px);
@@ -125,7 +125,6 @@
 }
 .scale { margin-top: 18px; border-bottom: 1px solid; align-items: end; }
 .scale h3 { font-size: 21px; }
-.scale small { display: block; margin-top: 4px; color: var(--muted); }
 .run { border-bottom: 1px solid var(--line); min-height: 83px; }
 .rowTitle { display: flex; align-items: center; gap: 14px; overflow-wrap: anywhere; }
 .rowTitle .poster { width: 38px; flex: none; }
@@ -199,7 +198,7 @@
 .director {
   display: grid;
   width: 100%;
-  grid-template-columns: 27% repeat(var(--ticks),minmax(0,1fr)) 46px 50px;
+  grid-template-columns: 27% repeat(var(--ticks),minmax(0,1fr)) 58px 68px;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   text-align: center;
@@ -221,7 +220,7 @@ div.director {
 }
 button.director { scroll-margin-top: 48px; }
 button.director:is(:hover,:focus-visible) { background: var(--surface-paper); }
-.director > span:last-child { text-align: right; overflow-wrap: anywhere; }
+.director > span:last-child { padding-left: 4px; text-align: right; overflow-wrap: anywhere; }
 button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans), sans-serif; }
 .director > span:not(:first-child,:last-child) {
   display: flex;
@@ -267,7 +266,6 @@ button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans),
   .scale, .run { grid-template-columns: minmax(0,1fr); }
   .scale { gap: 6px; padding-bottom: 0; }
   .scale h3 { font-size: 18px; }
-  .scale small { font-size: 13px; }
   .run { gap: 1px; min-height: 126px; }
   .rowTitle { min-height: 42px; gap: 10px; }
   .run .strip, .years { margin-inline: 20px 5px; }
@@ -327,8 +325,6 @@ button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans),
   .calendars { grid-template-columns: 1fr; }
 }
 
-:global([data-theme=dark]) .brand a { color: color-mix(in srgb, var(--accent) 84%, var(--background)); }
-.brand a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .watchPlot { margin: 16px 12px 16px 22px; }
 .watchPlot .plot { height: 96px; margin-block: 16px 24px; }
 .watchPlot .tip { top: 100%; bottom: auto; }
@@ -336,3 +332,10 @@ button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans),
 .range { margin-block: 8px; padding: 4px 8px; border: 1px solid var(--muted); font-size: 14px; }
 
 .range[aria-pressed=true] { background: var(--foreground); color: var(--background); }
+
+.timeTicks { position: relative; height: 20px; margin-top: 10px; font: 11px var(--font-mono), monospace; color: var(--muted); }
+.timeTicks span { white-space: nowrap; position: absolute; transform: translateX(-50%); }
+.timeTicks span::after { content: ""; display: block; margin: auto; height: 6px; width: 1px; background: currentColor; }
+.homeNav { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 14px; font-size: 14px; }
+.homeNav a:first-child { text-decoration: underline; }
+.homeNav a:last-child { padding: 5px 10px; border: 1px solid var(--muted); border-radius: 5px; }

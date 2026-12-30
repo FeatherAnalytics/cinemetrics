@@ -73,6 +73,10 @@ body {
   outline-offset: 2px;
 }
 
+.brand-dot { color: var(--accent); text-decoration: none; }
+[data-theme="dark"] .brand-dot { color: color-mix(in srgb, var(--accent) 84%, var(--background)); }
+.brand-dot:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
 .chart-mark:focus-visible {
   outline: 2px solid var(--accent, var(--foreground));
   outline-offset: 1px;

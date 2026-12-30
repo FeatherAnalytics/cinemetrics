@@ -123,18 +123,11 @@ export function Lab({ data }: { data: Dataset }) {
             style={{ color: tokens.ink.primary }}
           >
             the lab
-            {/* The way back, and the mirror of the landing page's own period,
-                which is the way in. Same crimson, same absence of any other
-                marking: a reader who found this page by running the pointer
-                across a title will try the same thing here.
-
-                next/link, not an anchor. The site deploys under a basePath of
-                /cinemetrics, which Link prepends and a raw href does not. */}
             <Link
               href="/"
-              className="underline underline-offset-2"
-              aria-label="Back to the dashboard"
-              style={{ color: tokens.accent }}
+              className="brand-dot"
+              aria-label="Home to Cinemetrics"
+              style={{ "--accent": tokens.accent } as React.CSSProperties}
             >
               .
             </Link>

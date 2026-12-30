@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { posterUrl } from "@/lib/fourFavs";
 import { sliceStops, SLICE_STOPS } from "@/lib/posterSlice";
 import type { Title } from "./diary";
-import s from "./preview.module.css";
+import s from "./diary.module.css";
 
 export function Barcode({ slices }: { slices: Title["slice"][] }) {
   const ref = useRef<HTMLCanvasElement>(null);

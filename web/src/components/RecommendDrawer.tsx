@@ -427,17 +427,24 @@ export function RecommendDrawer() {
       : hairline(tokens.ink.primary, 20),
   });
 
+  function closePanel() {
+    if (window.location.hash === "#recommend") {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    }
+    dispatch({ type: "CLOSE" });
+  }
+
   return (
     <dialog
       ref={dialogRef}
       onKeyDown={wrapTab}
       aria-label={headerText}
-      onCancel={() => dispatch({ type: "CLOSE" })}
+      onCancel={closePanel}
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-inherit backdrop:bg-transparent"
     >
       <div
         className="fixed inset-0 z-40 bg-black/30 md:bg-black/10"
-        onClick={() => dispatch({ type: "CLOSE" })}
+        onClick={closePanel}
         aria-hidden
       />
 
@@ -464,7 +471,7 @@ export function RecommendDrawer() {
               {headerText}
             </span>
             <button
-              onClick={() => dispatch({ type: "CLOSE" })}
+              onClick={closePanel}
               className="text-lg leading-none"
               style={{ color: tokens.ink.muted }}
               aria-label="Close recommendations"

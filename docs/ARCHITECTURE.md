@@ -1,7 +1,6 @@
 # Cinemetrics Architecture
 
-A single-user analytics pipeline that turns a Letterboxd watch history into a static,
-interactive dashboard. Every stage runs either in a GitHub Actions runner or in the visitor's
+A single-user analytics pipeline turns a Letterboxd watch history into a static film diary at `/`, a cross-filtered dashboard at `/explore/`, and individual stories at `/s/<id>/`. Every stage runs either in a GitHub Actions runner or in the visitor's
 browser. There is no application server and no hosted database.
 
 **Live:** [featheranalytics.dev/cinemetrics](https://featheranalytics.dev/cinemetrics)
@@ -350,7 +349,7 @@ dbt runs from [`transform/`](../transform/) with `--profiles-dir .`. The committ
 | [`transform/`](../transform/) | dbt project: seeds → staging → marts, [`franchise_mapping`](../transform/macros/franchise_mapping.sql) macro |
 | [`recommend/`](../recommend/) | Feature encoding, embedding export, explainability, taste eval |
 | [`scripts/`](../scripts/) | update, export, candidate fetch, training, R2 upload, one-off repairs |
-| [`web/`](../web/) | Next.js dashboard (D3 charts, cross-filtering, URL state) |
+| [`web/`](../web/) | Next.js film diary at `/`, dashboard at `/explore/`, story pages and Lab |
 | [`tests/`](../tests/) | pytest: encoding, model, ingest, taste eval |
 | `data/` | `movies.duckdb` + `ml/` (both gitignored) |
 | [`docs/`](../docs/) | This document |

@@ -1,3 +1,4 @@
+import { navigatePage } from "./navigatePage";
 import { fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -37,7 +38,7 @@ function Controls() {
 function mount(chart: ReactNode, dataset = library) {
   return render(
     <ThemeProvider>
-      <ExplorerProvider data={dataset}>
+      <ExplorerProvider navigatePage={navigatePage} data={dataset}>
         <Controls />
         {chart}
       </ExplorerProvider>
@@ -52,7 +53,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/explore/");
   vi.stubGlobal("ResizeObserver", class {
     observe() {}
     disconnect() {}
@@ -115,13 +116,13 @@ it("coalesces typing, copies the latest title immediately and cancels on Back", 
   type("alien");
   expect(replace).not.toHaveBeenCalled();
   fireEvent.click(view.getByLabelText("Copy link to Ratings"));
-  expect(writeText).toHaveBeenCalledWith(`${location.origin}/?title=alien#chart-ratings`);
+  expect(writeText).toHaveBeenCalledWith(`${location.origin}/explore/?title=alien#chart-ratings`);
   vi.advanceTimersByTime(300);
   expect(replace).toHaveBeenCalledTimes(1);
   expect(location.search).toBe("?title=alien");
 
   type("aliens");
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/explore/");
   fireEvent(window, new PopStateEvent("popstate"));
   vi.advanceTimersByTime(300);
   expect(location.search).toBe("");

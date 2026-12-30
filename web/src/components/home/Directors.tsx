@@ -4,7 +4,7 @@ import { Strip } from "./Strip";
 import { mean } from "@/lib/statsChart";
 import { Poster } from "./art";
 import { busiestWindow, drawDirectors, ratingLabel, type Diary, type RatedFilm } from "./diary";
-import s from "./preview.module.css";
+import s from "./diary.module.css";
 
 type Selection = { title: string; films: RatedFilm[] };
 
@@ -44,14 +44,30 @@ function WatchTimeline({ films, watches }: Pick<Selection, "films"> & Pick<Diary
   const start = zoom ? times[best] : times[0];
   const end = zoom ? start + 29 * day : times[times.length - 1];
   const positions = shown.map(w => end === start ? .5 : (Date.parse(w.date) - start) / (end - start));
-  const scores = rows.flatMap(w => w.rating ?? []);
+  const ticks: { time: number; label: string }[] = [];
+  if (zoom) {
+    for (let offset = 0; offset < 30; offset += 7) {
+      const time = start + offset * day;
+      ticks.push({ time, label: new Date(time).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) });
+    }
+  } else {
+    const first = new Date(start).getUTCFullYear();
+    const last = new Date(end).getUTCFullYear();
+    for (let year = first; year <= last; year += Math.max(1, Math.ceil((last - first) / 6))) {
+      const time = Date.UTC(year, 0);
+      if (time >= start) ticks.push({ time, label: String(year) });
+    }
+  }
   const latest = films.flatMap(f => f.rating ?? []);
   const caption = (i: number) => dateLabel.format(Date.parse(shown[i].date)) + " · " + ratingLabel(shown[i].rating);
   return (
     <div className={s.watchPlot}>
-      <p>{latest.length > 0 && <>{(mean(latest) / 20).toFixed(1)} ★ average by film (latest rating)<br /></>}{rows.length} logged {rows.length === 1 ? "watch" : "watches"} · {scores.length ? (mean(scores) / 20).toFixed(1) + " ★ average across rated watches" : "Unrated"}</p>
+      <p>{rows.length} logged {rows.length === 1 ? "watch" : "watches"} · Avg ★ {latest.length ? (mean(latest) / 20).toFixed(1) : "—"}</p>
       {count > 1 && count < rows.length && <button className={s.range} aria-pressed={zoom}
         onClick={() => setZoom(!zoom)}>Busiest 30 days ({count} watches)</button>}
+      <div className={s.timeTicks} aria-hidden="true">{ticks.map(({ time, label }) => (
+        <span key={time} style={{ left: (end === start ? 50 : (time - start) / (end - start) * 100) + "%" }}>{label}</span>
+      ))}</div>
       <Strip key={String(zoom)} label="Logged watches by date" positions={positions}
         describe={i => shown[i].film.title + " (" + shown[i].film.year + "), " + caption(i)}
         detail={i => <><strong>{shown[i].film.title} ({shown[i].film.year})</strong><small>{caption(i)}</small></>}>
@@ -82,9 +98,8 @@ export function Directors({ directors, watches }: Pick<Diary, "directors" | "wat
   const ticks: (number | null)[] = Array.from({ length: (100 - low) / 10 + 1 }, (_, i) => low + i * 10);
   if (scores.includes(null)) ticks.push(null);
   return (
-    <section>
+    <section aria-label="Directors, latest rating for each distinct film">
       <h2>Directors</h2>
-      <p>Each mark shows the latest rating for one film.</p>
       <div className={s.legend}>
         <span><Mark heart={true} /> Hearted</span>
         <span><Mark heart={false} /> No heart</span>
@@ -95,7 +110,7 @@ export function Directors({ directors, watches }: Pick<Diary, "directors" | "wat
         return group.rows.length > 0 && (
           <div className={s.directorGroup} style={{ "--ticks": ticks.length } as CSSProperties} key={byCount ? "watched" : "rated"}>
             <h3>{byCount ? "Most watched" : "Highest rated"}</h3>
-            <small>{byCount ? "By different films logged" : "At least four films logged"}</small>
+            {!byCount && <small>At least four films logged</small>}
             <div className={s.director} aria-hidden="true">
               <span>Stars</span>
               {ticks.map(n => <span key={n}>{n == null ? "NR" : ratingLabel(n).replace(" ★", "")}</span>)}

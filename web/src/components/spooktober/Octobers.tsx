@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type Month } from "./months";
-import { Poster } from "@/app/preview/art";
-import s from "@/app/preview/preview.module.css";
+import { Poster } from "@/components/home/art";
+import s from "@/components/home/diary.module.css";
 
 function firstDay(month: Month) {
   const mixed = month.days.findIndex(day => day.some(w => w.horror) && day.some(w => !w.horror));

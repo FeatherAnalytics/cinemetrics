@@ -1,6 +1,6 @@
 # cinemetrics
 
-<!--stat:watches-->836<!--/stat--> viewings of <!--stat:films-->699<!--/stat--> films across <!--stat:years_word-->eight<!--/stat--> years, from a single Letterboxd account. Enriched via TMDB and OMDb, modeled with dbt in DuckDB, served as a static Next.js dashboard with an ML-powered recommendation engine.
+<!--stat:watches-->836<!--/stat--> viewings of <!--stat:films-->699<!--/stat--> films across <!--stat:years_word-->eight<!--/stat--> years, from a single Letterboxd account. Enriched via TMDB and OMDb, modeled with dbt in DuckDB, served as a static Next.js film diary with an ML-powered recommendation engine.
 
 **Live:** [featheranalytics.dev/cinemetrics](https://featheranalytics.dev/cinemetrics)
 
@@ -9,6 +9,8 @@
 ## Why this exists
 
 A personal film analytics project that started as a spreadsheet and became an end-to-end pipeline: ingest, model, export, deploy, recommend. The interesting part is not the stack — it is what the data says when you stop lying to it about what it recorded.
+
+The home page shows my favorite films, viewing histories and directors. [Explore the diary](https://featheranalytics.dev/cinemetrics/explore/) for filters, stories and recommendations.
 
 ## What it does
 

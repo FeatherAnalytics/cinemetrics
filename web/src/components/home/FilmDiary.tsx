@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import { explorerParams } from "@/lib/explorerParams";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/lib/theme";
@@ -8,7 +9,7 @@ import { drawFilms, ratingLabel, type Diary } from "./diary";
 import { Barcode, Poster } from "./art";
 import { Directors } from "./Directors";
 import { PosterStrip, Strip } from "./Strip";
-import s from "./preview.module.css";
+import s from "./diary.module.css";
 
 const dateLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -53,11 +54,8 @@ function ReturnFilms({ favorites, ranked, startYear, endYear }: Diary) {
   const { most, fixed, changed } = draw ?? drawFilms(ranked, () => 0);
   const groups = [
     { label: "Four favorites", rows: favorites, fixed: favorites.length },
-    {
-      label: "Most watched", rows: most, fixed,
-      note: [favorites.length && "Excluding favorites", fixed < most.length && "Ties drawn at random"].filter(Boolean).join(" · "),
-    },
-    { label: "Changed ratings", rows: changed, fixed: 0, note: "Random picks with a change of at least one star" },
+    { label: "Most watched", rows: most, fixed },
+    { label: "Changed ratings", rows: changed, fixed: 0 },
   ];
 
   const years = Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i);
@@ -117,10 +115,10 @@ function ReturnFilms({ favorites, ranked, startYear, endYear }: Diary) {
   return (
     <section className={s.runs}>
       <h2>Films I return to</h2>
-      {groups.map(({ label, rows, fixed, note }) => rows.length > 0 && (
+      {groups.map(({ label, rows, fixed }) => rows.length > 0 && (
         <div key={label}>
           <div className={s.scale}>
-            <div><h3>{label}</h3>{note && <small>{note}</small>}</div>
+            <h3>{label}</h3>
             {labels}
           </div>
           {rows.map((row, i) => !draw && i >= fixed
@@ -132,14 +130,25 @@ function ReturnFilms({ favorites, ranked, startYear, endYear }: Diary) {
   );
 }
 
-export function Preview({ diary }: { diary: Diary }) {
+export function FilmDiary({ diary }: { diary: Diary }) {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.hash.startsWith("#chart-") || [...url.searchParams.keys()].some(key => explorerParams.has(key))) {
+      url.pathname = url.pathname.replace(/\/?$/, "/explore/");
+      window.location.replace(url);
+    }
+  }, []);
   const { tokens } = useTheme();
   return (
     <main className={s.page} style={{ "--accent": tokens.accent, "--muted": tokens.ink.muted } as CSSProperties}>
       <header className={s.heading}>
-        <h1 className={s.brand}>cinemetrics<Link href="/lab" prefetch={false} aria-label="Open the Cinemetrics Lab">.</Link></h1>
+        <h1 className={s.brand}>cinemetrics<Link className="brand-dot" href="/lab" prefetch={false} aria-label="Open the Cinemetrics Lab">.</Link></h1>
         <ThemeToggle />
       </header>
+      <nav className={s.homeNav} aria-label="Film diary">
+        <Link href="/explore/" prefetch={false}>Explore</Link>
+        <Link href="/explore/#recommend" prefetch={false}>Recommend films</Link>
+      </nav>
       <Overview {...diary} />
       {(diary.favorites.length > 0 || diary.ranked.length > 0) && <ReturnFilms {...diary} />}
       {diary.directors.length > 0 && <Directors directors={diary.directors} watches={diary.watches} />}

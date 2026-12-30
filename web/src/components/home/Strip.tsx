@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Poster } from "./art";
 import type { Title } from "./diary";
-import s from "./preview.module.css";
+import s from "./diary.module.css";
 
 // One keyboard stop per strip, even when two watches land just a few pixels apart.
 export function Strip({ label, positions, describe, detail, children }: {

@@ -5,7 +5,7 @@ import { useTheme } from "@/lib/theme";
 import type { CSSProperties } from "react";
 import { wrapTab } from "@/lib/dialog";
 import { Octobers } from "./Octobers";
-import s from "@/app/preview/preview.module.css";
+import s from "@/components/home/diary.module.css";
 
 function horrorShare({ total, horror }: Month["october"]) {
   const pct = total ? horror / total * 100 : null;

@@ -1,3 +1,4 @@
+import { STRING_FILTERS } from "./explorerParams";
 import { STORIES } from "./stories";
 import type { Filters } from "./store";
 import type { GenreKey } from "./palette";
@@ -20,10 +21,6 @@ type Bounds = {
   runtimeBounds: [number, number];
   yearBounds: [number, number];
 };
-
-const STRING_FILTERS = [
-  "title", "director", "actor", "country", "language", "rated", "franchise", "genreTag", "keyword",
-] as const;
 
 // Narrative stories reconstruct their own filters and brush from the path.
 function ownsFilters(id: string | null) {
