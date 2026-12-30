@@ -102,6 +102,7 @@ def wired(tmp_path, monkeypatch):
     monkeypatch.setattr(fc, "CANDIDATE_ENRICHMENT", path)
     monkeypatch.setattr(fc, "TMDB_KEY", "t")
     monkeypatch.setattr(fc, "OMDB_KEY", "o")
+    monkeypatch.setattr(fc, "WATCHLIST_SEED", tmp_path / "watchlist.csv")
     monkeypatch.setattr(fc, "_seed_ids", lambda: set())
     monkeypatch.setattr(fc, "_fetch_list", lambda *a, **k: [])
     monkeypatch.setattr(fc, "_existing_tmdb_ids", lambda: {20, 30})
@@ -236,7 +237,7 @@ def test_admission_cap_prefers_similar_over_list():
     old_max = fc_mod.MAX_ADMIT
     fc_mod.MAX_ADMIT = 3
     try:
-        admitted = fc_mod._admit(similar, list_ids, [], existing)
+        admitted = fc_mod._admit(set(), similar, list_ids, [], existing)
         assert len(admitted) == 3
         assert all(src == "similar" for _, src in admitted)
     finally:

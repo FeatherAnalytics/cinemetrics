@@ -1,137 +1,240 @@
-tmdb_id,title,release_year,added_date
-126757,100 Bloody Acres,2012,2020-01-10
-510284,Braid,2018,2020-01-10
-9060,Dumplings,2004,2020-01-10
-517116,Haunt,2019,2020-01-10
-537476,I Trapped the Devil,2019,2020-01-10
-409617,Killing Ground,2016,2020-01-10
-521936,Mega Time Squad,2018,2020-01-10
-440444,Piercing,2018,2020-01-10
-121606,Resolution,2012,2020-01-10
-401272,Ruin Me,2017,2020-01-10
-396940,Super Dark Times,2017,2020-01-10
-463843,Sweetheart,2019,2020-01-10
-430231,The Endless,2017,2020-01-10
-503751,The Ranger,2018,2020-01-10
-185460,Willow Creek,2013,2020-01-10
-480001,The Art of Self-Defense,2019,2020-01-18
-21512,The Blood of Heroes,1989,2020-02-04
-389,12 Angry Men,1957,2023-04-24
-62,2001: A Space Odyssey,1968,2023-04-24
-185,A Clockwork Orange,1971,2023-04-24
-25237,Come and See,1985,2023-04-24
-14537,Harakiri,1962,2023-04-24
-832,M,1931,2023-04-24
-26317,Man with a Movie Camera,1929,2023-04-24
-3763,Onibaba,1964,2023-04-24
-655,"Paris, Texas",1984,2023-04-24
-11645,Ran,1985,2023-04-24
-346,Seven Samurai,1954,2023-04-24
-44967,Strike,1925,2023-04-24
-44379,The Gleaners and I,2000,2023-04-24
-274,The Silence of the Lambs,1991,2023-04-24
-965150,Aftersun,2022,2023-04-26
-426,Vertigo,1958,2023-04-26
-466420,Killers of the Flower Moon,2023,2023-06-13
-817758,TÁR,2022,2023-06-13
-14746,Streets of Fire,1984,2023-06-16
-67,Paradise Now,2005,2023-07-13
-372058,Your Name.,2016,2023-07-13
-900379,Afire,2023,2023-07-30
-174958,Harakiri,1919,2023-07-30
-511819,Memoria,2021,2023-08-07
-6950,Outbreak,1995,2023-08-07
-507441,Sea Fever,2019,2023-08-07
-594718,Sputnik,2020,2023-08-07
-1398,Stalker,1979,2023-08-07
-958340,Of an Age,2022,2023-08-19
-34637,The Navigator: A Medieval Odyssey,1988,2023-08-19
-1008048,How to Blow Up a Pipeline,2022,2023-08-31
-380623,Nocturama,2016,2023-08-31
-8740,The Vanishing,1988,2023-09-01
-49797,I Saw the Devil,2010,2023-10-18
-443791,Underwater,2020,2023-10-18
-901385,Significant Other,2022,2023-10-31
-807356,Watcher,2022,2023-10-31
-823482,Dream Scenario,2023,2024-01-02
-654,On the Waterfront,1954,2024-01-02
-906126,Society of the Snow,2023,2024-01-04
-28,Apocalypse Now,1979,2024-02-17
-12761,Autumn Sonata,1978,2024-02-17
-9693,Children of Men,2006,2024-02-17
-11104,Chungking Express,1994,2024-02-17
-36095,Cure,1997,2024-02-17
-758866,Drive My Car,2021,2024-02-17
-769,GoodFellas,1990,2024-02-17
-12477,Grave of the Fireflies,1988,2024-02-17
-27064,Mishima: A Life in Four Chapters,1985,2024-02-17
-238,The Godfather,1972,2024-02-17
-103663,The Hunt,2012,2024-02-17
-7345,There Will Be Blood,2007,2024-02-17
-181886,Enemy,2013,2024-03-03
-74725,Kill List,2011,2024-03-21
-9913,The Skeleton Key,2005,2024-03-21
-26466,Triangle,2009,2024-03-21
-408690,"Gulîstan, Land of Roses",2016,2024-06-07
-72525,Syrup,2013,2024-06-11
-18491,Neon Genesis Evangelion: The End of Evangelion,1997,2024-09-12
-11524,Thief,1981,2024-09-12
-3175,Barry Lyndon,1975,2024-09-14
-135551,Satan's Rhapsody,1917,2024-09-14
-336592,The Science of Interstellar,2014,2024-12-08
-1084736,The Count of Monte Cristo,2024,2024-12-14
-549509,The Brutalist,2024,2024-12-22
-933260,The Substance,2024,2024-12-22
-665888,Lapsis,2020,2024-12-23
-17431,Moon,2009,2024-12-23
-506072,Prospect,2018,2024-12-23
-29266,War and Peace,1965,2024-12-29
-985,Eraserhead,1977,2025-01-17
-1018,Mulholland Drive,2001,2025-01-17
-452522,Twin Peaks,1989,2025-01-17
-1923,Twin Peaks: Fire Walk with Me,1992,2025-01-17
-838209,Exhuma,2024,2025-01-20
-400617,Phantom Thread,2017,2025-03-09
-1189735,Fréwaka,2024,2025-06-01
-55420,Another Earth,2011,2025-06-08
-2666,Dark City,1998,2025-06-08
-11235,Local Hero,1983,2025-06-08
-32015,I Am Cuba,1964,2025-07-19
-38360,The Cranes Are Flying,1957,2025-07-19
-14784,The Fall,2006,2025-07-28
-14002,Baraka,1992,2025-08-03
-931954,Venus,2022,2025-08-13
-12516,Dreams,1990,2025-08-18
-16858,All That Jazz,1979,2025-08-23
-8051,Punch-Drunk Love,2002,2025-08-23
-1244244,Cloud,2024,2025-08-24
-648878,Eddington,2025,2025-09-09
-1078605,Weapons,2025,2025-09-09
-13973,Choke,2008,2025-09-14
-2322,Sneakers,1992,2025-09-17
-843,In the Mood for Love,2000,2025-09-29
-29845,A Woman Under the Influence,1974,2025-10-04
-4946,The Swimming Pool,1969,2025-10-04
-74643,The Artist,2011,2025-10-19
-266,Contempt,1963,2025-12-29
-586810,Mars Express,2023,2026-01-18
-8843,The Cell,2000,2026-01-18
-289,Casablanca,1942,2026-01-24
-8487,Wild Wild West,1999,2026-03-29
-631341,The Changin' Times of Ike White,2020,2026-05-07
-197583,50 to 1,2014,2026-05-24
-19118,Let It Ride,1989,2026-05-24
-9023,Spirit: Stallion of the Cimarron,2002,2026-05-24
-17264,The Black Stallion,1979,2026-05-24
-10328,Cocoon,1985,2026-05-31
-1432596,Palestine 36,2025,2026-06-07
-23963,Pontypool,2008,2026-06-22
-1476682,Gail Daughtry and the Celebrity Sex Pass,2026,2026-07-18
-1596260,Night Nurse,2026,2026-07-18
-1339666,The Kidnapping of Arabella,2025,2026-07-18
-260066,Kurosawa's Way,2011,2026-07-19
-429200,Good Time,2017,2026-07-20
-20423,For All Mankind,1989,2026-07-25
-384680,Hostiles,2017,2026-07-25
-21128,One False Move,1991,2026-07-25
-10403,The Player,1992,2026-07-25
+tmdb_id,title,release_year,added_date,letterboxd_slug
+126757,100 Bloody Acres,2012,2020-01-10,100-bloody-acres
+510284,Braid,2018,2020-01-10,braid-2018
+9060,Dumplings,2004,2020-01-10,dumplings
+517116,Haunt,2019,2020-01-10,haunt-2019
+537476,I Trapped the Devil,2019,2020-01-10,i-trapped-the-devil
+409617,Killing Ground,2016,2020-01-10,killing-ground
+521936,Mega Time Squad,2018,2020-01-10,mega-time-squad
+440444,Piercing,2018,2020-01-10,piercing
+121606,Resolution,2012,2020-01-10,resolution
+401272,Ruin Me,2017,2020-01-10,ruin-me
+396940,Super Dark Times,2017,2020-01-10,super-dark-times
+463843,Sweetheart,2019,2020-01-10,sweetheart-2019
+430231,The Endless,2017,2020-01-10,the-endless
+503751,The Ranger,2018,2020-01-10,the-ranger
+185460,Willow Creek,2013,2020-01-10,willow-creek
+480001,The Art of Self-Defense,2019,2020-01-18,the-art-of-self-defense-2019
+21512,The Blood of Heroes,1989,2020-02-04,the-blood-of-heroes
+62,2001: A Space Odyssey,1968,2023-04-24,2001-a-space-odyssey
+185,A Clockwork Orange,1971,2023-04-24,a-clockwork-orange
+25237,Come and See,1985,2023-04-24,come-and-see
+14537,Harakiri,1962,2023-04-24,harakiri
+832,M,1931,2023-04-24,m
+26317,Man with a Movie Camera,1929,2023-04-24,man-with-a-movie-camera
+3763,Onibaba,1964,2023-04-24,onibaba
+655,"Paris, Texas",1984,2023-04-24,paris-texas
+11645,Ran,1985,2023-04-24,ran
+346,Seven Samurai,1954,2023-04-24,seven-samurai
+44967,Strike,1925,2023-04-24,strike
+44379,The Gleaners and I,2000,2023-04-24,the-gleaners-and-i
+274,The Silence of the Lambs,1991,2023-04-24,the-silence-of-the-lambs
+965150,Aftersun,2022,2023-04-26,aftersun
+426,Vertigo,1958,2023-04-26,vertigo
+466420,Killers of the Flower Moon,2023,2023-06-13,killers-of-the-flower-moon
+817758,TÁR,2022,2023-06-13,tar-2022
+14746,Streets of Fire,1984,2023-06-16,streets-of-fire
+67,Paradise Now,2005,2023-07-13,paradise-now
+900379,Afire,2023,2023-07-30,afire
+174958,Harakiri,1919,2023-07-30,harakiri-1919
+511819,Memoria,2021,2023-08-07,memoria-2021
+6950,Outbreak,1995,2023-08-07,outbreak
+507441,Sea Fever,2019,2023-08-07,sea-fever-2019
+594718,Sputnik,2020,2023-08-07,sputnik-2020
+1398,Stalker,1979,2023-08-07,stalker
+958340,Of an Age,2022,2023-08-19,of-an-age
+34637,The Navigator: A Medieval Odyssey,1988,2023-08-19,the-navigator-a-medieval-odyssey
+1008048,How to Blow Up a Pipeline,2022,2023-08-31,how-to-blow-up-a-pipeline
+380623,Nocturama,2016,2023-08-31,nocturama
+8740,The Vanishing,1988,2023-09-01,the-vanishing
+49797,I Saw the Devil,2010,2023-10-18,i-saw-the-devil
+443791,Underwater,2020,2023-10-18,underwater-2020
+901385,Significant Other,2022,2023-10-31,significant-other
+807356,Watcher,2022,2023-10-31,watcher
+823482,Dream Scenario,2023,2024-01-02,dream-scenario
+654,On the Waterfront,1954,2024-01-02,on-the-waterfront
+906126,Society of the Snow,2023,2024-01-04,society-of-the-snow
+28,Apocalypse Now,1979,2024-02-17,apocalypse-now
+12761,Autumn Sonata,1978,2024-02-17,autumn-sonata
+9693,Children of Men,2006,2024-02-17,children-of-men
+11104,Chungking Express,1994,2024-02-17,chungking-express
+36095,Cure,1997,2024-02-17,cure
+758866,Drive My Car,2021,2024-02-17,drive-my-car
+769,GoodFellas,1990,2024-02-17,goodfellas
+12477,Grave of the Fireflies,1988,2024-02-17,grave-of-the-fireflies
+27064,Mishima: A Life in Four Chapters,1985,2024-02-17,mishima-a-life-in-four-chapters
+238,The Godfather,1972,2024-02-17,the-godfather
+103663,The Hunt,2012,2024-02-17,the-hunt-2012
+7345,There Will Be Blood,2007,2024-02-17,there-will-be-blood
+74725,Kill List,2011,2024-03-21,kill-list
+9913,The Skeleton Key,2005,2024-03-21,the-skeleton-key
+26466,Triangle,2009,2024-03-21,triangle-2009
+408690,"Gulîstan, Land of Roses",2016,2024-06-07,gulistan-land-of-roses
+72525,Syrup,2013,2024-06-11,syrup
+18491,Neon Genesis Evangelion: The End of Evangelion,1997,2024-09-12,neon-genesis-evangelion-the-end-of-evangelion
+11524,Thief,1981,2024-09-12,thief
+3175,Barry Lyndon,1975,2024-09-14,barry-lyndon
+135551,Satan's Rhapsody,1917,2024-09-14,satans-rhapsody
+336592,The Science of Interstellar,2014,2024-12-08,the-science-of-interstellar
+1084736,The Count of Monte Cristo,2024,2024-12-14,the-count-of-monte-cristo-2024
+549509,The Brutalist,2024,2024-12-22,the-brutalist
+933260,The Substance,2024,2024-12-22,the-substance
+665888,Lapsis,2020,2024-12-23,lapsis
+17431,Moon,2009,2024-12-23,moon
+506072,Prospect,2018,2024-12-23,prospect-2018
+29266,War and Peace,1968,2024-12-29,war-and-peace-1968
+985,Eraserhead,1977,2025-01-17,eraserhead
+1018,Mulholland Drive,2001,2025-01-17,mulholland-drive
+452522,Twin Peaks,1989,2025-01-17,twin-peaks
+1923,Twin Peaks: Fire Walk with Me,1992,2025-01-17,twin-peaks-fire-walk-with-me
+838209,Exhuma,2024,2025-01-20,exhuma
+400617,Phantom Thread,2017,2025-03-09,phantom-thread
+1189735,Fréwaka,2024,2025-06-01,frewaka
+55420,Another Earth,2011,2025-06-08,another-earth
+2666,Dark City,1998,2025-06-08,dark-city-1998
+11235,Local Hero,1983,2025-06-08,local-hero
+32015,I Am Cuba,1964,2025-07-19,i-am-cuba
+38360,The Cranes Are Flying,1957,2025-07-19,the-cranes-are-flying
+14784,The Fall,2006,2025-07-28,the-fall
+14002,Baraka,1992,2025-08-03,baraka
+931954,Venus,2022,2025-08-13,venus-2022-1
+12516,Dreams,1990,2025-08-18,dreams
+16858,All That Jazz,1979,2025-08-23,all-that-jazz
+8051,Punch-Drunk Love,2002,2025-08-23,punch-drunk-love
+1244244,Cloud,2024,2025-08-24,cloud-2024
+648878,Eddington,2025,2025-09-09,eddington
+1078605,Weapons,2025,2025-09-09,weapons-2025
+13973,Choke,2008,2025-09-14,choke-2008
+2322,Sneakers,1992,2025-09-17,sneakers
+843,In the Mood for Love,2000,2025-09-29,in-the-mood-for-love
+29845,A Woman Under the Influence,1974,2025-10-04,a-woman-under-the-influence
+4946,The Swimming Pool,1969,2025-10-04,the-swimming-pool
+74643,The Artist,2011,2025-10-19,the-artist
+266,Contempt,1963,2025-12-29,contempt
+586810,Mars Express,2023,2026-01-18,mars-express
+8843,The Cell,2000,2026-01-18,the-cell
+289,Casablanca,1942,2026-01-24,casablanca
+8487,Wild Wild West,1999,2026-03-29,wild-wild-west
+631341,The Changin' Times of Ike White,2020,2026-05-07,the-changin-times-of-ike-white
+197583,50 to 1,2014,2026-05-24,50-to-1
+19118,Let It Ride,1989,2026-05-24,let-it-ride
+9023,Spirit: Stallion of the Cimarron,2002,2026-05-24,spirit-stallion-of-the-cimarron
+17264,The Black Stallion,1979,2026-05-24,the-black-stallion
+10328,Cocoon,1985,2026-05-31,cocoon
+1432596,Palestine 36,2025,2026-06-07,palestine-36
+23963,Pontypool,2008,2026-06-22,pontypool
+1476682,Gail Daughtry and the Celebrity Sex Pass,2026,2026-07-18,gail-daughtry-and-the-celebrity-sex-pass
+1596260,Night Nurse,2026,2026-07-18,night-nurse-2026
+1339666,The Kidnapping of Arabella,2025,2026-07-18,the-kidnapping-of-arabella
+260066,Kurosawa's Way,2011,2026-07-19,kurosawas-way
+429200,Good Time,2017,2026-07-20,good-time
+20423,For All Mankind,1989,2026-07-25,for-all-mankind
+384680,Hostiles,2017,2026-07-25,hostiles-2017
+21128,One False Move,1991,2026-07-25,one-false-move
+10403,The Player,1992,2026-07-25,the-player
+422,8½,1963,2026-12-30,8-half
+179111,A Field in England,2013,2026-12-30,a-field-in-england
+11542,Altered States,1980,2026-12-30,altered-states
+415842,American Assassin,2017,2026-12-30,american-assassin
+915935,Anatomy of a Fall,2023,2026-12-30,anatomy-of-a-fall
+635,Angel Heart,1987,2026-12-30,angel-heart
+18912,Angst,1983,2026-12-30,angst
+1540936,Anything but Ghosts,2027,2026-12-30,anything-but-ghosts
+615777,Babylon,2022,2026-12-30,babylon-2022
+14626,Beau Travail,1999,2026-12-30,beau-travail
+505600,Booksmart,2019,2026-12-30,booksmart
+491584,Burning,2018,2026-12-30,burning-2018
+6538,Charlie Wilson's War,2007,2026-12-30,charlie-wilsons-war
+598,City of God,2002,2026-12-30,city-of-god
+1242907,"Days, Months, Years and Nothing Else",2024,2026-12-30,days-months-years-and-nothing-else
+104548,Demons,1971,2026-12-30,demons-1971
+77210,Design for Living,1933,2026-12-30,design-for-living
+925,Do the Right Thing,1989,2026-12-30,do-the-right-thing
+11880,Dog Soldiers,2002,2026-12-30,dog-soldiers
+421285,Draug,2018,2026-12-30,draug
+172533,Drinking Buddies,2013,2026-12-30,drinking-buddies
+477033,Errementari: The Blacksmith and the Devil,2017,2026-12-30,errementari-the-blacksmith-and-the-devil
+986280,Fallen Leaves,2023,2026-12-30,fallen-leaves-2023
+5961,Fanny and Alexander,1982,2026-12-30,fanny-and-alexander
+15613,Fire in the Sky,1993,2026-12-30,fire-in-the-sky
+458737,First Reformed,2017,2026-12-30,first-reformed
+1401459,Fjord,2026,2026-12-30,fjord-2026
+265189,Force Majeure,2014,2026-12-30,force-majeure-2014
+583095,Funny Pages,2022,2026-12-30,funny-pages
+1367125,Gaua (The Night),2025,2026-12-30,gaua-the-night
+10428,Hackers,1995,2026-12-30,hackers
+110402,Hard to Be a God,2013,2026-12-30,hard-to-be-a-god
+848886,Hellbender,2021,2026-12-30,hellbender
+1730,Inland Empire,2006,2026-12-30,inland-empire
+1380316,Is God Is,2026,2026-12-30,is-god-is
+1400499,KINKI,2025,2026-12-30,kinki-2025
+405,La Strada,1954,2026-12-30,la-strada
+1479333,Lady,2025,2026-12-30,lady-2025
+788929,Lamb,2021,2026-12-30,lamb-2021
+638,Lost Highway,1997,2026-12-30,lost-highway
+186,Lucky Number Slevin,2006,2026-12-30,lucky-number-slevin
+26005,Made in Hong Kong,1997,2026-12-30,made-in-hong-kong
+927622,Marblehead,2021,2026-12-30,marblehead-2021
+592831,Megalopolis,2024,2026-12-30,megalopolis-2024
+77,Memento,2000,2026-12-30,memento
+24923,Messiah of Evil,1974,2026-12-30,messiah-of-evil
+848700,Minotaur,2026,2026-12-30,minotaur-2026
+1700,Misery,1990,2026-12-30,misery
+245700,Mr. Turner,2014,2026-12-30,mr-turner
+1387969,Nostalgia of Everything,2024,2026-12-30,nostalgia-of-everything
+27072,On the Silver Globe,1988,2026-12-30,on-the-silver-globe
+68726,Pacific Rim,2013,2026-12-30,pacific-rim
+1381273,Paper Tiger,2026,2026-12-30,paper-tiger-2026
+797,Persona,1966,2026-12-30,persona
+11020,Picnic at Hanging Rock,1975,2026-12-30,picnic-at-hanging-rock
+124414,Pictures of the Old World,1972,2026-12-30,pictures-of-the-old-world
+635731,Pig,2021,2026-12-30,pig-2021
+1493859,Pizza Movie,2026,2026-12-30,pizza-movie-2026
+21484,Possession,1981,2026-12-30,possession
+1318413,Pressure,2026,2026-12-30,pressure-2026
+1021848,Queen at Sea,2026,2026-12-30,queen-at-sea
+1307269,Roundabout,2024,2026-12-30,roundabout-2024-1
+1363387,Saccharine,2026,2026-12-30,saccharine-2026
+925786,Satan's Slaves 2: Communion,2022,2026-12-30,satans-slaves-2-communion
+611651,Sator,2019,2026-12-30,sator
+133919,Scenes from a Marriage,1974,2026-12-30,scenes-from-a-marriage
+596484,Skagit,2022,2026-12-30,skagit
+336050,Son of Saul,2015,2026-12-30,son-of-saul
+1212137,Superterranean,2020,2026-12-30,superterranean
+1911,The 13th Warrior,1999,2026-12-30,the-13th-warrior
+1657630,The Awakening,2026,2026-12-30,the-awakening-2026
+334536,The Blackcoat's Daughter,2015,2026-12-30,the-blackcoats-daughter
+1526726,The Boy in the Iron Box,,2026-12-30,the-boy-in-the-iron-box
+180988,The Civil War on Drugs,2011,2026-12-30,the-civil-war-on-drugs
+1290418,The Cycle,2026,2026-12-30,the-cycle-2026-2
+95043,The Devil,1972,2026-12-30,the-devil-1972
+931944,The Devil's Bath,2024,2026-12-30,the-devils-bath
+31767,The Devils,1971,2026-12-30,the-devils
+1186563,The Friend,2024,2026-12-30,the-friend-2024
+429,"The Good, the Bad and the Ugly",1966,2026-12-30,the-good-the-bad-and-the-ugly
+311324,The Great Wall,2016,2026-12-30,the-great-wall-2016
+24229,The Killers,1964,2026-12-30,the-killers-1964
+474764,The Lodge,2019,2026-12-30,the-lodge-2019
+277687,The Midnight Swim,2014,2026-12-30,the-midnight-swim
+1458099,The Only Living Pickpocket in New York,2026,2026-12-30,the-only-living-pickpocket-in-new-york
+1791,The Piano Teacher,2001,2026-12-30,the-piano-teacher
+94329,The Raid,2011,2026-12-30,the-raid-2011
+1411,The Rapture,1991,2026-12-30,the-rapture
+1008323,The Sentiment,2014,2026-12-30,the-sentiment
+9277,The Sting,1973,2026-12-30,the-sting
+329004,The Survivalist,2015,2026-12-30,the-survivalist-2015
+46799,The Third Part of the Night,1971,2026-12-30,the-third-part-of-the-night
+81401,The Turin Horse,2011,2026-12-30,the-turin-horse
+37903,The White Ribbon,2009,2026-12-30,the-white-ribbon
+652004,The Wolf of Snow Hollow,2020,2026-12-30,the-wolf-of-snow-hollow
+467244,The Zone of Interest,2023,2026-12-30,the-zone-of-interest
+1410223,Things Hidden Since the Foundation of the World,2025,2026-12-30,things-hidden-since-the-foundation-of-the
+26636,Twentynine Palms,2003,2026-12-30,twentynine-palms
+1379486,Victorian Psycho,2026,2026-12-30,victorian-psycho
+11706,War and Peace,1956,2026-12-30,war-and-peace
+1085113,Where the Devil Roams,2023,2026-12-30,where-the-devil-roams
+294264,Where the North Begins,1923,2026-12-30,where-the-north-begins
+614,Wild Strawberries,1957,2026-12-30,wild-strawberries
+505423,Wounds,2019,2026-12-30,wounds
+398181,You Were Never Really Here,2017,2026-12-30,you-were-never-really-here
+883083,You Won't Be Alone,2022,2026-12-30,you-wont-be-alone

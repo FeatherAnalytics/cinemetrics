@@ -1,8 +1,8 @@
 -- One row per film currently on the Letterboxd watchlist, keyed by tmdb_id.
--- Sourced from the account export (which carries no ids) and resolved via
--- scripts/resolve_export.py. TV entries are excluded upstream.
+-- Synced nightly from the public Letterboxd page by scripts/sync_watchlist.py, which
+-- looks up the ids and leaves TV entries out.
 --
--- SNAPSHOT, NOT HISTORY: the export lists what is on the watchlist *now* plus the
+-- SNAPSHOT, NOT HISTORY: the seed lists what is on the watchlist *now* plus the
 -- date each film was added. Removals are not recorded anywhere, so anything that
 -- depends on films leaving the list cannot be derived from this.
 select

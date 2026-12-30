@@ -197,7 +197,7 @@ models:
           poster. Same convention as dim_film.poster_path.
       - name: source
         description: >
-          How this candidate entered the pool: similar, popular, top_rated,
+          How this candidate entered the pool: watchlist, similar, popular, top_rated,
           or legacy (pre-provenance rows).
 
   - name: bridge_film_genre
@@ -279,13 +279,13 @@ models:
       - name: imdb_id
         description: IMDb id (tt#######) — kept for external linking.
       - name: title
-        description: Film title from the watchlist export.
+        description: Film title from the watchlist seed.
       - name: release_year
-        description: Release year from the watchlist export.
+        description: Release year from the watchlist seed.
       - name: release_date
         description: Full release date from the candidate seed, for the release-date barcode.
       - name: added_date
-        description: Date the film was added to the watchlist.
+        description: Date the film was added to the watchlist, or first seen by the nightly sync.
         tests: [not_null]
       - name: watched
         description: >
@@ -298,7 +298,7 @@ models:
                 values: [true, false]
       - name: genres
         description: >
-          Comma-separated genre names. Backfilled by scripts/enrich_watchlist.py;
+          Comma-separated genre names. Filled by scripts/fetch_candidates.py;
           NULL means TMDB has no record for the film.
         tests:
           - not_null:

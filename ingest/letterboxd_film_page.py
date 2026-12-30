@@ -47,6 +47,9 @@ BROWSER_HEADERS = {
 TMDB_PATH = re.compile(r"/(movie|tv)/(\d+)")
 IMDB_PATH = re.compile(r"/title/(tt\d+)")
 
+# An error page served with a 200 lacks this, so it cannot pass for a film with no TMDB id.
+FILM_PAGE = re.compile(r'property="og:type" content="video.movie"')
+
 Fetch = Callable[..., Any]
 
 
@@ -120,5 +123,7 @@ def fetch_film_ids(
         )
     if response.status_code != 200:
         raise FilmPageError(f"HTTP {response.status_code} for {url}")
+    if not FILM_PAGE.search(response.text):
+        raise FilmPageError(f"{url} did not return a film page")
 
     return parse_film_page(response.text)

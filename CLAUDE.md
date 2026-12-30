@@ -18,16 +18,17 @@ Personal film analytics pipeline: Letterboxd watch history → dbt/DuckDB → Ne
 - **Rating scale**: 0–100 (`my_rating`). `star_rating` is 0–5; the factor is exactly 20.
 - **Seeds are append-only**: The auto-updater appends new rows; never modifies existing data.
   One-off repairs go in their own `scripts/` file with a `--apply` flag, never in `update.py`.
-  The one exception is `candidate_enrichment.csv`, which `fetch_candidates.py` rewrites in
+  One exception is `candidate_enrichment.csv`, which `fetch_candidates.py` rewrites in
   place. It holds no history — every column is re-derivable from TMDB and OMDb — and a row
   whose OMDb half never landed can only be finished by editing it. The rule still holds for
   the row *count*: that writer adds and fills rows, never removes one.
+  `watchlist.csv` is the other: `sync_watchlist.py` replaces it, because films leave the list.
 - **A candidate is finished when it has OMDb data, not when it has a `tmdb_id`.**
   `fetch_candidates.py` used to dedupe on id alone, so any row written without its OMDb half
   was never revisited. The pool is ~46k rows; growth is capped at 300 admissions per night
-  (similar hits first, then list hits by TMDB vote count), not by pruning — the row-count
+  (watchlist first, then similar hits, then list hits by TMDB vote count), not by pruning — the row-count
   rule stands. Doneness is now `ingest.enrich.has_omdb_data` plus `omdb_status`. Each candidate
-  carries a `source` column (similar, popular, top_rated, legacy) tracking
+  carries a `source` column (watchlist, similar, popular, top_rated, legacy) tracking
   how it entered the pool. Legacy rows with `omdb_status = ok_legacy` are re-verified with
   leftover OMDb budget each night (up to 500 calls); each becomes `ok` or `not_a_film`. The
   warm actions/cache from the nightly means cached rows cost no API call.
