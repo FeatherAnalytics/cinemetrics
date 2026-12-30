@@ -135,7 +135,7 @@ flowchart LR
 
 [`build_watchlist_seed.py`](../scripts/build_watchlist_seed.py) builds a one-time snapshot from the Letterboxd export. It flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). The WL badge on recommendation cards uses it, and `eval_recs.py` checks the ranking against it. The nightly pipeline does not sync the list with Letterboxd.
 
-Current scale: <!--stat:watches-->836<!--/stat--> watches, <!--stat:films-->699<!--/stat--> films, <!--stat:candidates-->61,760<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->45<!--/stat--> data tests.
+Current scale: <!--stat:watches-->837<!--/stat--> watches, <!--stat:films-->700<!--/stat--> films, <!--stat:candidates-->61,964<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->45<!--/stat--> data tests.
 
 Those figures are generated — see [Keeping the figures honest](#keeping-the-figures-honest). The
 dashboard header and the share card derive their own counts separately at build time, from
@@ -452,7 +452,7 @@ anything in the README.
   external links, and its not-null test is a warning rather than an error. Both are declared in
   [`_marts.yml`](../transform/models/marts/_marts.yml).
 - **Ratings** are 0–100 (`my_rating`); `star_rating` is 0–5. The factor is exactly 20,
-  measured across the <!--stat:seed_rows_both-->711<!--/stat--> rows that arrived carrying both.
+  measured across the <!--stat:seed_rows_both-->712<!--/stat--> rows that arrived carrying both.
   Derived in [`stg_film_log.sql`](../transform/models/staging/stg_film_log.sql).
 - **"Rewatches" and "returns" are different numbers.**
   <!--stat:flagged_rewatches-->224<!--/stat--> rows are flagged as rewatches, but
