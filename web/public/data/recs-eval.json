@@ -1,13 +1,13 @@
 {
   "films": 490,
   "pair_accuracy": {
-    "balanced": 0.706,
-    "safe": 0.716,
-    "imdb": 0.705
+    "balanced": 0.707,
+    "safe": 0.717,
+    "imdb": 0.706
   },
   "watchlist": {
     "films": 127,
-    "pool": 61760,
+    "pool": 61964,
     "top": 500,
     "found": {
       "balanced": 32,
@@ -15,5 +15,5 @@
       "imdb": 28
     }
   },
-  "date": "2026-12-29"
+  "date": "2026-12-30"
 }
