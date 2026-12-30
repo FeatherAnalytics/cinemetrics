@@ -167,7 +167,8 @@ export function FilmDiary({ diary }: { diary: Diary }) {
       </header>
       <nav className={s.homeNav} aria-label="Film diary">
         <Link href="/explore/" prefetch={false}>Explore</Link>
-        <Link href="/explore/#recommend" prefetch={false}>Recommend films</Link>
+        <Link href="/movie-night/" prefetch={false}>Plan a movie night</Link>
+        <Link href="/explore/#recommend" prefetch={false}>Discover films</Link>
       </nav>
       <Overview {...diary} />
       {(diary.favorites.length > 0 || diary.ranked.length > 0) && <ReturnFilms {...diary} />}

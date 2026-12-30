@@ -8,7 +8,11 @@ const LINE = summaryLine(years, filmCount);
 
 const size = { width: 1200, height: 630 };
 
-export function shareCard(explore: boolean) {
+export function shareCard(page: "home" | "explore" | "movie-night") {
+  const description = {
+    home: LINE, explore: "Explore the charts, stories and recommendations.",
+    "movie-night": "Movie night · Choose films from the diary to fit your evening.",
+  }[page];
   return new ImageResponse(
     (
       <div
@@ -53,11 +57,11 @@ export function shareCard(explore: boolean) {
             color: INK.secondary,
           }}
         >
-          {explore ? "Explore the charts, stories and recommendations." : LINE}
+          {description}
         </div>
 
         <div style={{ display: "flex", marginTop: 56, fontSize: 26, color: INK.muted }}>
-          featheranalytics.dev/cinemetrics{explore ? "/explore" : ""}
+          featheranalytics.dev/cinemetrics{page === "home" ? "" : "/" + page}
         </div>
       </div>
     ),
