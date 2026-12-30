@@ -1,4 +1,3 @@
-import { navigatePage } from "./navigatePage";
 import { render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,7 +64,7 @@ function markCounts(container: Element): { planes: number; stars: number } {
 function mount() {
   return render(
     <ThemeProvider>
-      <ExplorerProvider navigatePage={navigatePage} data={data}>
+      <ExplorerProvider data={data}>
         <SwimLaneChart />
       </ExplorerProvider>
     </ThemeProvider>,
@@ -128,7 +127,7 @@ describe("which mark wins when a watch qualifies for two", () => {
 
     const { container } = render(
       <ThemeProvider>
-        <ExplorerProvider navigatePage={navigatePage} data={data}>
+        <ExplorerProvider data={data}>
           <SwimLaneHeartBlurb />
         </ExplorerProvider>
       </ThemeProvider>,

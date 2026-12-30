@@ -19,7 +19,6 @@ function summarize(rows: Month[]) {
 export function calendarMonths(all: { film?: Screening["film"] & Pick<Film, "genres">; date: string; rating: number | null }[]) {
   const watches = all.flatMap(({ film, date, rating }) => film ? [{ film, date, rating, horror: film.genres.includes("Horror") }] : [])
     .sort((a, b) => a.date.localeCompare(b.date));
-  const byYear = Map.groupBy(watches, w => Number(w.date.slice(0, 4)));
   // Use the diary's coverage, independent of the visitor's clock or time zone.
   const months: Month[] = [];
   const start = watches[0]?.date ?? "";
@@ -29,7 +28,8 @@ export function calendarMonths(all: { film?: Screening["film"] & Pick<Film, "gen
     if (start > year + "-10-01") continue;
     const days: Screening[][] = Array.from({ length: 31 }, () => []);
     const other: Screening[] = [];
-    for (const w of byYear.get(year) ?? []) {
+    for (const w of watches) {
+      if (!w.date.startsWith(String(year))) continue;
       if (w.date.slice(5, 7) === "10") days[Number(w.date.slice(8)) - 1].push(w);
       else other.push(w);
     }

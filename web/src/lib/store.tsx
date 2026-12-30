@@ -232,12 +232,10 @@ export function ExplorerProvider({
   data,
   children,
   initialStory,
-  navigatePage,
 }: {
   data: Dataset;
   children: ReactNode;
   initialStory?: string;
-  navigatePage: (path: string, push: boolean) => void;
 }) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -402,11 +400,8 @@ export function ExplorerProvider({
     if (url.href === window.location.href) return;
     const write = () => {
       pending.current = null;
-      if (window.location.pathname !== url.pathname) {
-        const path = activeStory ? `/s/${activeStory}/` : "/explore/";
-        navigatePage(path + url.search + url.hash, push);
-        return;
-      }
+      // Not the Next router: it would load the story's own page and remount the
+      // explorer, losing the brush and the focus of whoever is typing.
       const state = { explorerPage: initialStory ?? "explore" };
       try {
         if (push) window.history.pushState(state, "", url);
@@ -424,7 +419,7 @@ export function ExplorerProvider({
       window.clearTimeout(timer);
       pending.current = null;
     };
-  }, [filters, viewUrl, initialStory, activeStory, navigatePage]);
+  }, [filters, viewUrl, initialStory]);
 
   const beginEdit = (field?: keyof Filters) => {
     pushNeeded.current = !field || editing.current !== field;

@@ -121,7 +121,7 @@ export function Directors({ directors, watches }: Pick<Diary, "directors" | "wat
               <button key={name} className={s.director} aria-haspopup="dialog"
                 onClick={e => {
                   e.currentTarget.focus();
-                  setSelection({ title: name, films: films.toSorted((a, b) => b.count - a.count) });
+                  setSelection({ title: name, films: [...films].sort((a, b) => b.count - a.count) });
                   dialog.current?.showModal();
                   dialog.current?.scrollTo(0, 0);
                 }}>

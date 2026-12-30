@@ -1,4 +1,3 @@
-import { navigatePage } from "./navigatePage";
 import { fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -38,7 +37,7 @@ function Controls() {
 function mount(chart: ReactNode, dataset = library) {
   return render(
     <ThemeProvider>
-      <ExplorerProvider navigatePage={navigatePage} data={dataset}>
+      <ExplorerProvider data={dataset}>
         <Controls />
         {chart}
       </ExplorerProvider>

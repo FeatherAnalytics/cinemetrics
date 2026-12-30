@@ -78,8 +78,9 @@ function byDirector(entries: Map<string, RatedFilm[]>) {
 
 export function drawDirectors(directors: ReturnType<typeof byDirector>, random: () => number) {
   const rated = topThree(directors.filter(d => d.films.length >= 4 && d.average != null), d => d.average!, random);
-  const remaining = directors.filter(d => !rated.rows.includes(d)).sort((a, b) => b.films.length - a.films.length);
-  const watched = topThree(remaining, d => d.films.length, random);
+  // A director already shown for their rating loses a tie on film count, but keeps a place they win outright.
+  const filmCount = (d: (typeof directors)[number]) => d.films.length - (rated.rows.includes(d) ? .5 : 0);
+  const watched = topThree([...directors].sort((a, b) => filmCount(b) - filmCount(a)), filmCount, random);
   return { rated, watched };
 }
 

@@ -1,4 +1,3 @@
-import { navigatePage } from "./navigatePage";
 import { act, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { useEffect } from "react";
@@ -72,7 +71,7 @@ function AllTweenedCharts() {
 function mount() {
   return render(
     <ThemeProvider>
-      <ExplorerProvider navigatePage={navigatePage} data={data}>
+      <ExplorerProvider data={data}>
         <AllTweenedCharts />
       </ExplorerProvider>
     </ThemeProvider>,

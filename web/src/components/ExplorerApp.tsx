@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ExplorerProvider, useExplorer } from "@/lib/store";
 import { eyebrow, summaryLine } from "@/lib/summary";
 import { hairline, useTheme } from "@/lib/theme";
@@ -735,13 +734,8 @@ function Explorer() {
 }
 
 export function ExplorerApp({ data, initialStory }: { data: Dataset; initialStory?: string }) {
-  const router = useRouter();
-  const navigatePage = useCallback((path: string, push: boolean) => {
-    if (push) router.push(path, { scroll: false });
-    else router.replace(path, { scroll: false });
-  }, [router]);
   return (
-    <ExplorerProvider key={initialStory ?? "explore"} data={data} initialStory={initialStory} navigatePage={navigatePage}>
+    <ExplorerProvider data={data} initialStory={initialStory}>
       <RecommendProvider>
         <Explorer />
       </RecommendProvider>

@@ -86,7 +86,7 @@ describe("film diary", () => {
     expect(drawFilms(diary.ranked, () => .99).changed.map(row => row.film.tmdb_id)).toEqual([7, 5, 3]);
   });
 
-  it("reserves the highest averages first and samples only ties at each cutoff", () => {
+  it("keeps outright leaders in both groups and samples only ties at each cutoff", () => {
     const row = (name: string, average: number, count: number) => ({
       name, average, films: Array.from({ length: count }, (_, id) => ({
         film: film(id), rating: average, count: 8, heart: null,
@@ -95,8 +95,8 @@ describe("film diary", () => {
     const directors = [row("Short", 100, 2), row("A", 90, 8), row("B", 85, 4),
       row("C", 80, 4), row("D", 80, 4), row("E", 70, 7), row("F", 70, 4)];
     for (const [random, high, watched] of [
-      [0, ["A", "B", "C"], ["E", "D", "F"]],
-      [.99, ["A", "B", "D"], ["E", "C", "F"]],
+      [0, ["A", "B", "C"], ["A", "E", "D"]],
+      [.99, ["A", "B", "D"], ["A", "E", "F"]],
     ] as const) {
       const groups = drawDirectors(directors, () => random);
       expect(groups.rated.rows.map(d => d.name)).toEqual(high);
