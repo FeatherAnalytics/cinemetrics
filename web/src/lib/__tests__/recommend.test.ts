@@ -11,7 +11,6 @@ import {
   matchNames,
   mostLike,
   scoreCandidates,
-  tasteVector,
   type EmbeddingData,
   type RecommendationFilters,
   type CandidateMetadata,
@@ -105,40 +104,6 @@ describe("decodeEmbeddings", () => {
     expect(decoded.dims).toBe(4);
     expect(decoded.vectors[1]).toEqual({ idx: [0, 2], val: [0.5, 0.5] });
     expect(decoded.metadata[1].title).toBe("Film A");
-  });
-});
-
-describe("tasteVector", () => {
-  it("points toward highly rated films", () => {
-    const taste = tasteVector(DATA, [{ tmdb_id: 1, rating: 100 }]);
-    expect(taste).not.toBeNull();
-    expect(cosineSimilarity(taste!, dense(VECTORS[1]))).toBeCloseTo(1.0);
-  });
-
-  it("points away from disliked films", () => {
-    // Loved film 1 ([1,0,0,0]), hated film 3 ([0,0,1,0]): the taste vector's
-    // third component goes negative.
-    const taste = tasteVector(DATA, [
-      { tmdb_id: 1, rating: 100 },
-      { tmdb_id: 3, rating: 20 },
-    ]);
-    expect(taste![0]).toBeGreaterThan(0);
-    expect(taste![2]).toBeLessThan(0);
-  });
-
-  it("averages rewatch ratings per film instead of double-counting", () => {
-    const twice = tasteVector(DATA, [
-      { tmdb_id: 1, rating: 80 },
-      { tmdb_id: 1, rating: 100 },
-    ]);
-    const once = tasteVector(DATA, [{ tmdb_id: 1, rating: 90 }]);
-    expect(twice).toEqual(once);
-  });
-
-  it("returns null when no rated film has an embedding", () => {
-    expect(tasteVector(DATA, [{ tmdb_id: 999, rating: 90 }])).toBeNull();
-    expect(tasteVector(DATA, [{ tmdb_id: 1, rating: null }])).toBeNull();
-    expect(tasteVector(DATA, [])).toBeNull();
   });
 });
 

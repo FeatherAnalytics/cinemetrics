@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { csvParse } from "d3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FilmCard } from "@/components/FilmCard";
-import type { Reason } from "@/lib/explainClient";
 import { DARK, INK } from "@/lib/palette";
 import type { CandidateMetadata } from "@/lib/recommend";
 import { ThemeProvider, useTheme } from "@/lib/theme";
@@ -50,10 +49,10 @@ function hexToRgb(hex: string): string {
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 }
 
-function Card(props: { metadata: CandidateMetadata; reasons?: { type: string; text: string }[] }) {
+function Card(props: { metadata: CandidateMetadata }) {
   return (
     <ThemeProvider>
-      <FilmCard metadata={props.metadata} score={0.42} cosineScore={0.42} reasons={props.reasons ?? []} />
+      <FilmCard metadata={props.metadata} cosineScore={0.42} />
     </ThemeProvider>
   );
 }
@@ -113,33 +112,6 @@ describe("FilmCard", () => {
     expect(screen.getByText(/h \d+m/).textContent!.trimStart().startsWith("·")).toBe(false);
   });
 
-  it("renders every reason the recommender computed, one per line", () => {
-    // A real pair from the pool that shares a director, so the reasons come
-    // from explainRecommendation over real metadata rather than from a string
-    // written here.
-    const byDirector = new Map<string, Record<string, string | undefined>[]>();
-    for (const r of seed) {
-      if (!r.director) continue;
-      const bucket = byDirector.get(r.director) ?? [];
-      bucket.push(r);
-      byDirector.set(r.director, bucket);
-    }
-    const pair = [...byDirector.values()].find((rows) => rows.length > 1)!;
-    const target = asCandidate(pair[1]);
-    const reasons: Reason[] = [
-      { type: "director", text: `directed by ${pair[0].director}` },
-      { type: "genre", text: `${target.genres.split(", ")[0]}, like 5 films you rated 80+` },
-    ];
-    expect(reasons.length).toBeGreaterThan(1);
-
-    render(<Card metadata={target} reasons={reasons} />);
-    for (const r of reasons) {
-      const line = screen.getByText(r.text);
-      expect(line.style.fontSize).toBe("12.5px");
-      expect(line.style.color).toBe(hexToRgb(INK.secondary));
-    }
-  });
-
   it("shows at most four genres plus overflow count", () => {
     const row = seed.find((r) => (r.genres ?? "").split(", ").length > 4)!;
     const meta = asCandidate(row);
@@ -156,15 +128,15 @@ describe("FilmCard", () => {
       const { toggle } = useTheme();
       return <button onClick={toggle}>toggle</button>;
     }
-    const reasons = [{ type: "genre", text: "I rate Horror +6 above avg" }];
+    const connection = "Both films share a director.";
     render(
       <ThemeProvider>
         <Toggle />
-        <FilmCard metadata={asCandidate(withPoster[0])} score={0.42} cosineScore={0.42} reasons={reasons} />
+        <FilmCard metadata={asCandidate(withPoster[0])} cosineScore={0.42} connection={connection} />
       </ThemeProvider>,
     );
-    expect(screen.getByText(reasons[0].text).style.color).toBe(hexToRgb(INK.secondary));
+    expect(screen.getByText(connection).style.color).toBe(hexToRgb(INK.secondary));
     act(() => screen.getByRole("button").click());
-    expect(screen.getByText(reasons[0].text).style.color).toBe(hexToRgb(DARK.ink.secondary));
+    expect(screen.getByText(connection).style.color).toBe(hexToRgb(DARK.ink.secondary));
   });
 });

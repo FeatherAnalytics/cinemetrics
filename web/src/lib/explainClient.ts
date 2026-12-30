@@ -1,149 +1,68 @@
-import type { CandidateMetadata, SparseVec } from "./recommend";
+import { themes } from "./filmThemes";
+import { sparseCosine, type FilterIndex, type Recommendation, type SparseVec } from "./recommend";
+import type { Film, Watch } from "./types";
 
-export type Reason = {
-  type: string;
-  text: string;
-};
+type Anchor = Pick<Film, "tmdb_id" | "title" | "genres" | "collection" | "actors" | "director" | "keywords">;
 
-export type ExplainContext = {
-  taste: number[];
-  featureNames: string[];
-  watches: { tmdb_id: number; rating: number }[];
-  vectors: Record<number, SparseVec>;
-  metadata: Record<number, CandidateMetadata>;
-};
+// These describe a broad genre or form even when the catalog also lists them as keywords.
+const broadForms = new Set(["Martial arts", "Musicals", "Parodies"]);
 
-function parseFeature(name: string): { family: string; value: string } {
-  const colon = name.indexOf(":");
-  if (colon < 0) return { family: "other", value: name };
-  return { family: name.slice(0, colon), value: name.slice(colon + 1) };
-}
+const names = (value?: string | null) => value?.split(",").map(s => s.trim()).filter(Boolean) ?? [];
 
-function topRatedWithDim(
-  dim: number,
-  ctx: ExplainContext,
-  limit: number,
-): { title: string; rating: number }[] {
-  const hits: { title: string; rating: number }[] = [];
-  const ratingByFilm = new Map<number, number>();
-  for (const w of ctx.watches) {
-    const cur = ratingByFilm.get(w.tmdb_id);
-    if (cur == null || w.rating > cur) ratingByFilm.set(w.tmdb_id, w.rating);
+export function diaryConnections(
+  recs: Pick<Recommendation, "tmdb_id" | "metadata">[],
+  vectors: Record<number, SparseVec>,
+  films: ReadonlyMap<number, Anchor>,
+  watches: Pick<Watch, "tmdb_id" | "rating">[],
+  index: FilterIndex | null,
+): Record<number, string> {
+  // The export lists watches chronologically. A later unrated watch supplies no new rating.
+  const ratings = new Map<number, number>();
+  for (const watch of watches) {
+    if (watch.rating !== null) ratings.set(watch.tmdb_id, watch.rating);
   }
-  for (const [tid, rating] of ratingByFilm) {
-    const vec = ctx.vectors[tid];
-    if (!vec) continue;
-    const idx = vec.idx.indexOf(dim);
-    if (idx >= 0 && vec.val[idx] > 0) {
-      const meta = ctx.metadata[tid];
-      if (meta) hits.push({ title: meta.title, rating });
+  const anchors = [...films.values()].filter(f => (ratings.get(f.tmdb_id) ?? 0) >= 80 && vectors[f.tmdb_id]);
+  const results: Record<number, string> = {};
+  for (const { tmdb_id: id, metadata } of recs) {
+    if (!vectors[id]) continue;
+    const directors = names(metadata.director);
+    const actors = Object.entries(index?.actors ?? {}).filter(([, ids]) => ids.includes(id)).map(([name]) => name);
+    const franchises = Object.entries(index?.franchises ?? {}).filter(([name, ids]) => name.endsWith(" Collection") && ids.includes(id)).map(([name]) => name);
+    const subjects = themes.filter(([name, clauses]) => !broadForms.has(name) && clauses.every(aliases => aliases.some(k => index?.keywords[k]?.includes(id))));
+    const genres = names(metadata.genres);
+    let best: { priority: number; similarity: number; text: string } | undefined;
+    for (const film of anchors) {
+      if (film.tmdb_id === id) continue;
+      const director = directors.find(name => names(film.director).includes(name));
+      const similarity = sparseCosine(vectors[id], vectors[film.tmdb_id]);
+      const credit = `${film.title} (I rated it ${ratings.get(film.tmdb_id)! / 20}★)`;
+      let priority: number;
+      let text: string;
+      if (film.collection && franchises.includes(film.collection)) {
+        priority = 3;
+        text = `In the same series as ${credit}.`;
+      } else if (director) {
+        priority = 2;
+        text = `${director} directed both this and ${credit}.`;
+      } else {
+        // Cast and subject alone are weak links across genres, especially between fiction and documentary.
+        if (similarity < 0.65 || !genres.some(g => film.genres.includes(g)) ||
+            genres.includes("Documentary") !== film.genres.includes("Documentary")) continue;
+        const subject = subjects.find(([, clauses]) => clauses.every(aliases => aliases.some(k => film.keywords.includes(k))));
+        const actor = actors.find(name => names(film.actors).includes(name));
+        if (subject && genres.filter(g => film.genres.includes(g)).length >= 2) {
+          priority = 1;
+          text = `${subject[0]}, like ${credit}.`;
+        } else if (actor) {
+          priority = 0;
+          text = `${actor} appears in both this and ${credit}.`;
+        } else continue;
+      }
+      if (!best || priority > best.priority || (priority === best.priority && similarity > best.similarity)) {
+        best = { priority, similarity, text };
+      }
     }
+    if (best) results[id] = best.text;
   }
-  hits.sort((a, b) => b.rating - a.rating);
-  return hits.slice(0, limit);
-}
-
-function phraseReason(
-  dim: number,
-  featureName: string,
-  filmMeta: CandidateMetadata,
-  ctx: ExplainContext,
-): Reason | null {
-  const { family, value } = parseFeature(featureName);
-
-  if (family === "genre") {
-    const ratingByFilm = new Map<number, number>();
-    for (const w of ctx.watches) {
-      const cur = ratingByFilm.get(w.tmdb_id);
-      if (cur == null || w.rating > cur) ratingByFilm.set(w.tmdb_id, w.rating);
-    }
-    const genreCount = [...ratingByFilm].filter(([tid, r]) => {
-      if (r < 80) return false;
-      const vec = ctx.vectors[tid];
-      if (!vec) return false;
-      return vec.idx.indexOf(dim) >= 0;
-    }).length;
-    return { type: "genre", text: `${value}, like ${genreCount} films you rated 80+` };
-  }
-
-  if (family === "kw") {
-    const matches = topRatedWithDim(dim, ctx, 2);
-    if (matches.length >= 2) {
-      return {
-        type: "keyword",
-        text: `shares '${value}' with ${matches[0].title} (${matches[0].rating}) and ${matches[1].title} (${matches[1].rating})`,
-      };
-    }
-    if (matches.length === 1) {
-      return {
-        type: "keyword",
-        text: `shares '${value}' with ${matches[0].title} (${matches[0].rating})`,
-      };
-    }
-    return { type: "keyword", text: `keyword: ${value}` };
-  }
-
-  if (family === "director") {
-    return { type: "director", text: `directed by ${value}` };
-  }
-
-  if (family === "actor") {
-    return { type: "actor", text: `stars ${value}` };
-  }
-
-  if (family === "country") {
-    return { type: "country", text: `from ${value}` };
-  }
-
-  return null;
-}
-
-const KNOWN_FAMILIES = new Set(["kw", "genre", "director", "actor", "country"]);
-
-export function contrastiveExplain(
-  filmVec: SparseVec,
-  filmMeta: CandidateMetadata,
-  ctx: ExplainContext,
-): Reason[] {
-  const dimFreq = new Map<number, number>();
-  const ratingByFilm = new Map<number, number>();
-  for (const w of ctx.watches) {
-    const cur = ratingByFilm.get(w.tmdb_id);
-    if (cur == null || w.rating > cur) ratingByFilm.set(w.tmdb_id, w.rating);
-  }
-  const ratedCount = ratingByFilm.size || 1;
-  for (const [tid] of ratingByFilm) {
-    const vec = ctx.vectors[tid];
-    if (!vec) continue;
-    for (const i of vec.idx) dimFreq.set(i, (dimFreq.get(i) ?? 0) + 1);
-  }
-
-  const contributions: { dim: number; value: number; family: string }[] = [];
-  for (let k = 0; k < filmVec.idx.length; k++) {
-    const i = filmVec.idx[k];
-    const contrib = ctx.taste[i] * filmVec.val[k];
-    if (contrib <= 0) continue;
-    const name = ctx.featureNames[i] ?? `dim:${i}`;
-    const { family } = parseFeature(name);
-    if (!KNOWN_FAMILIES.has(family)) continue;
-    const df = dimFreq.get(i) ?? 1;
-    const idf = Math.log(ratedCount / Math.max(df, 1));
-    contributions.push({ dim: i, value: contrib * Math.max(idf * idf, 0.01), family });
-  }
-  contributions.sort((a, b) => b.value - a.value);
-
-  const reasons: Reason[] = [];
-  const usedFamilies = new Set<string>();
-  for (const { dim, family } of contributions) {
-    if (reasons.length >= 3) break;
-    if (usedFamilies.has(family)) continue;
-    const name = ctx.featureNames[dim] ?? `dim:${dim}`;
-    const reason = phraseReason(dim, name, filmMeta, ctx);
-    if (reason) {
-      reasons.push(reason);
-      usedFamilies.add(family);
-    }
-  }
-
-  return reasons;
+  return results;
 }

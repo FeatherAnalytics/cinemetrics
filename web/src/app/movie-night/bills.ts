@@ -2,24 +2,8 @@ import type { Film, Watch } from "@/lib/types";
 import type { Title } from "@/components/home/diary";
 import { canonicalGenre } from "@/lib/palette";
 
-// Aliases share a clause. More specific themes require several distinct clauses.
-const themes: [string, string[][]][] = [
-  ["Experiments that transform the body", [["body horror", "mutation"], ["experiment"], ["scientist"]]],
-  ["Comets and time travel", [["comet"], ["time travel"]]],
-  ["Cosmic horror and mutation", [["cosmic horror", "lovecraftian"], ["mutation"]]],
-  ["Detective mysteries", [["detective", "private detective"], ["whodunit", "murder mystery"]]],
-  ["Bank heists", [["bank robbery"], ["heist"]]],
-  ["Astronauts on a space voyage", [["astronaut"], ["space travel", "space exploration"]]],
-  ["Adoption", [["adoption"]]], ["Aliens", [["alien", "extraterrestrial"]]],
-  ["Sibling relationships", [["sibling relationship"]]], ["Detectives", [["detective", "private detective"]]],
-  ["Folk horror", [["folk horror"]]], ["Vampires", [["vampire"]]], ["Zombies", [["zombie", "zombie apocalypse"]]],
-  ["Slashers", [["slasher"]]], ["Witches and witchcraft", [["witch", "witchcraft"]]],
-  ["Time travel", [["time travel", "time loop"]]],
-  ["Heists", [["heist"]]], ["Spies and espionage", [["spy", "espionage"]]], ["Serial killers", [["serial killer"]]],
-  ["Coming of age", [["coming of age"]]], ["Christmas on screen", [["christmas"]]], ["Road trips", [["road trip"]]],
-  ["Comic-book superheroes", [["superhero"], ["based on comic"]]], ["Artificial intelligence", [["artificial intelligence (a.i.)"]]],
-  ["Survival horror", [["survival horror"]]], ["Martial arts", [["martial arts"]]], ["Parodies", [["spoof", "parody"]]], ["Musicals", [["musical"]]],
-];
+import { themes } from "@/lib/filmThemes";
+
 const specificSubjects = new Set(themes.filter(([, clauses]) => clauses.length > 1).map(([label]) => label));
 const trilogies = [
   { name: "The Posterity Trilogy", ids: [577922, 872585, 1368337] },

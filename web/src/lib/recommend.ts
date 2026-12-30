@@ -121,40 +121,6 @@ export function topNSimilar(
   return scored.slice(0, n);
 }
 
-// Ratings above this pull the taste vector toward a film's embedding; ratings
-// below push it away. Sits under the rating median (70) so mildly-liked films
-// still contribute positive signal.
-const NEUTRAL_RATING = 60;
-
-/**
- * Rating-weighted mean of the embeddings of films the user has rated: the
- * direction in embedding space their taste points. Returns null when no rated
- * film has an embedding (callers fall back to unweighted sampling).
- */
-export function tasteVector(
-  data: Pick<EmbeddingData, "dims" | "vectors">,
-  watches: { tmdb_id: number; rating: number | null }[],
-): number[] | null {
-  // Average rating per film so a much-rewatched favorite counts once.
-  const sums = new Map<number, { total: number; n: number }>();
-  for (const w of watches) {
-    if (w.rating == null || !data.vectors[w.tmdb_id]) continue;
-    const cur = sums.get(w.tmdb_id) ?? { total: 0, n: 0 };
-    cur.total += w.rating;
-    cur.n += 1;
-    sums.set(w.tmdb_id, cur);
-  }
-  if (sums.size === 0) return null;
-
-  const taste = new Array<number>(data.dims).fill(0);
-  for (const [id, { total, n }] of sums) {
-    const weight = (total / n - NEUTRAL_RATING) / (100 - NEUTRAL_RATING);
-    const vec = data.vectors[id];
-    for (let i = 0; i < vec.idx.length; i++) taste[vec.idx[i]] += weight * vec.val[i];
-  }
-  return taste.some((v) => v !== 0) ? taste : null;
-}
-
 export type Picks = "deep-cuts" | "balanced" | "safe";
 
 const DEEP_CUT_MAX_VOTES = 10_000;

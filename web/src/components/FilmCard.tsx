@@ -1,16 +1,13 @@
 "use client";
 
 import type { CandidateMetadata } from "@/lib/recommend";
-import type { Reason } from "@/lib/explainClient";
-import { GENRE_ORDER, type GenreKey } from "@/lib/palette";
 import { posterUrl } from "@/lib/fourFavs";
 import { hairline, useTheme } from "@/lib/theme";
 
 type Props = {
   metadata: CandidateMetadata;
-  score: number;
   cosineScore: number;
-  reasons: Reason[];
+  connection?: string;
   /** Already on the Letterboxd watchlist — badged so a hit reads as a hit. */
   onWatchlist?: boolean;
 };
@@ -46,10 +43,6 @@ function letterboxdUrl(m: CandidateMetadata): string {
   return `https://letterboxd.com/film/${letterboxdSlug(m.title)}/`;
 }
 
-// GENRE_ORDER is the five tracked, color-carrying genres (no "Other"), so a
-// genre string in this set maps directly to a GENRE_COLORS swatch.
-const GENRE_KEY_SET = new Set<string>(GENRE_ORDER);
-
 /**
  * Poster box, in CSS pixels. Every TMDB sheet is 2:3, so the height follows.
  *
@@ -62,15 +55,10 @@ const GENRE_KEY_SET = new Set<string>(GENRE_ORDER);
 const POSTER_W = 58;
 const POSTER_H = 87;
 
-/** The three genres the card has room for beside a poster. */
-const MAX_GENRE_PILLS = 3;
-
-export function FilmCard({ metadata, score, cosineScore, reasons, onWatchlist }: Props) {
+export function FilmCard({ metadata, cosineScore, connection, onWatchlist }: Props) {
   const { tokens } = useTheme();
   const m = metadata;
   const genres = m.genres ? m.genres.split(", ").filter(Boolean) : [];
-  const isEnglish = m.language === "en";
-  const langLabel = isEnglish ? "EN" : (m.language || "").toUpperCase();
   const filmUrl = letterboxdUrl(m);
 
   const runtimeStr = m.runtime ? `${Math.floor(m.runtime / 60)}h ${m.runtime % 60}m` : null;
@@ -165,29 +153,17 @@ export function FilmCard({ metadata, score, cosineScore, reasons, onWatchlist }:
               <span
                 className="whitespace-nowrap font-mono text-[10px] font-medium"
                 style={{ color: tokens.accent }}
-                title="How closely this film's genres, keywords, runtime, language and country resemble the films you rated highly. Not a predicted rating."
+                title="How closely this film resembles the selected film in the similarity search."
               >
                 similarity {Math.min(100, Math.round(cosineScore * 100))}
               </span>
             )}
           </div>
 
-          {/* The reasons the recommender already computed, stated plainly. They
-              carried a label and a bullet each when they sat in their own panel;
-              beside a poster the panel is what has to go, and a short line of
-              secondary ink under the title reads as the caption it always was. */}
-          {reasons.length > 0 && (
-            <div className="mb-2 flex flex-col gap-0.5">
-              {reasons.map((r, i) => (
-                <span
-                  key={i}
-                  className="leading-snug"
-                  style={{ fontSize: "12.5px", color: tokens.ink.secondary }}
-                >
-                  {r.text}
-                </span>
-              ))}
-            </div>
+          {connection && (
+            <p className="mb-2 leading-snug" style={{ fontSize: "12.5px", color: tokens.ink.secondary }}>
+              {connection}
+            </p>
           )}
 
           {genres.length > 0 && (
