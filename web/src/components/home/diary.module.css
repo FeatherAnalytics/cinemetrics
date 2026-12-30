@@ -32,7 +32,6 @@
 }
 .totals strong { display: block; color: var(--foreground); font-size: clamp(48px, 6vw, 72px); }
 .totals small { display: block; letter-spacing: normal; text-transform: none; }
-.histogram { justify-self: end; width: min(100%, 210px); }
 .bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: end; gap: 3px; height: 50px; }
 .bars i { background: var(--muted); }
 .ends { display: flex; justify-content: space-between; margin-top: 3px; }
@@ -309,7 +308,8 @@ button.director > span:first-child { font: 500 16px/1.15 var(--font-geist-sans),
   .page { padding-top: 16px; }
   .brand { font-size: 26px; }
   .totals { grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0 16px; }
-  .histogram { grid-column: 1 / -1; width: 100%; }
+  .runtime { letter-spacing: normal; }
+  .histogram { grid-column: 1 / -1; }
   .bars { height: 32px; }
   .markers { font-size: 11px; }
   .dialog { width: 100%; padding: 0 14px 16px; }

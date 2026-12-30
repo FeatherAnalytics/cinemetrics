@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calendarMonths } from "@/components/spooktober/months";
 import { FOUR_FAVS } from "@/lib/fourFavs";
-import { busiestWindow, buildDiary, drawDirectors, drawFilms } from "./diary";
+import { busiestWindow, buildDiary, drawDirectors, drawFilms, runtimeFigure } from "./diary";
 
 const film = (tmdb_id: number) => ({
   tmdb_id, title: String(tmdb_id), year: 2000, genres: [tmdb_id === 1 ? "Horror" : "Drama"],
@@ -13,6 +13,12 @@ const watch = (tmdb_id: number, date: string, rating: number | null = 70) => ({
 });
 
 describe("film diary", () => {
+  it("rounds runtime before splitting days and hours", () => {
+    expect(runtimeFigure(60)).toEqual({ value: 1, label: "hour" });
+    expect(runtimeFigure(24 * 60 - 1)).toEqual({ value: 1, label: "day" });
+    expect(runtimeFigure(49 * 60)).toEqual({ value: 2, label: "days, 1 hour" });
+  });
+
   it("counts runtime and half-star ratings independently on every watch", () => {
     const diary = buildDiary({
       films: [{ ...film(1), runtime: 90 }, film(2)],

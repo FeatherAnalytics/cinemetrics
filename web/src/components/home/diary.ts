@@ -11,6 +11,16 @@ export function ratingLabel(rating: number | null) {
   return (rating === 10 ? "½" : String(rating / 20).replace(".5", "½")) + " ★";
 }
 
+export function runtimeFigure(minutes: number) {
+  const totalHours = Math.round(minutes / 60);
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  const hourUnit = hours === 1 ? "hour" : "hours";
+  if (!days) return { value: hours, label: hourUnit };
+  const dayUnit = days === 1 ? "day" : "days";
+  return { value: days, label: hours ? `${dayUnit}, ${hours} ${hourUnit}` : dayUnit };
+}
+
 function history(film: Title, ratings: Screening[]) {
   const scores = ratings.flatMap(w => w.rating ?? []);
   const low = Math.min(...scores);

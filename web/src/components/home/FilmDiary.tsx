@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { formatScreenTime } from "@/lib/stats";
 import { explorerParams } from "@/lib/explorerParams";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/lib/theme";
-import { drawFilms, ratingLabel, type Diary } from "./diary";
+import { drawFilms, ratingLabel, runtimeFigure, type Diary } from "./diary";
 import { Barcode, Poster } from "./art";
 import { Directors } from "./Directors";
 import { PosterStrip, Strip } from "./Strip";
@@ -32,14 +31,14 @@ function RatingBars({ counts }: { counts: number[] }) {
 }
 
 function Overview({ watches, filmCount, years, runtimeMinutes, missingRuntimes, ratingCounts }: Diary) {
-  const screen = formatScreenTime(runtimeMinutes);
+  const screen = runtimeFigure(runtimeMinutes);
   const unknown = watches.length > 0 && missingRuntimes === watches.length;
   return (
     <>
       <div className={s.totals}>
         <div><strong>{watches.length}</strong> {watches.length === 1 ? "watch" : "watches"}</div>
         <div><strong>{filmCount}</strong> {filmCount === 1 ? "film" : "films"}</div>
-        <div><strong>{unknown ? "—" : screen.value}</strong> {unknown ? "Runtime unknown" : screen.unit + " watched"}
+        <div className={s.runtime}><strong>{unknown ? "—" : screen.value}</strong> {unknown ? "Runtime unknown" : <>{screen.label}<span className="sr-only"> watched</span></>}
           {missingRuntimes > 0 && !unknown && <small>Known runtimes only</small>}
         </div>
         <RatingBars counts={ratingCounts} />
