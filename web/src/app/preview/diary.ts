@@ -70,6 +70,19 @@ export function drawDirectors(directors: ReturnType<typeof byDirector>, random: 
   return { rated, watched };
 }
 
+export function busiestWindow(times: number[]) {
+  // Equal-sized clusters favor the earliest window in the diary.
+  let best = 0, count = 0, left = 0;
+  for (let right = 0; right < times.length; right++) {
+    while (times[right] - times[left] >= 30 * 86_400_000) left++;
+    if (right - left + 1 > count) {
+      best = left;
+      count = right - left + 1;
+    }
+  }
+  return { best, count };
+}
+
 export function buildDiary(data: Log) {
   const films = new Map(data.films.map(({ tmdb_id, title, year, poster, slice, director }) =>
     [tmdb_id, { film: { tmdb_id, title, year, poster, slice }, director }] as const));
@@ -93,24 +106,18 @@ export function buildDiary(data: Log) {
 
   const hearts = filmHearts(ordered);
   const credits = new Map<string, RatedFilm[]>();
-  const latest = Array.from(log, ([film, rows]) => {
+  for (const [film, rows] of log) {
     const rating = rows.findLast(w => w.rating != null)?.rating ?? null;
     const entry = { film, rating, heart: hearts.get(film.tmdb_id) ?? null, count: rows.length };
     for (const name of films.get(film.tmdb_id)?.director?.split(", ") ?? []) {
       if (!credits.has(name)) credits.set(name, []);
       credits.get(name)!.push(entry);
     }
-    return entry;
-  });
+  }
 
   return {
     favorites, ranked, startYear: years[0]?.year ?? 0, endYear: years.at(-1)?.year ?? 0, directors: byDirector(credits),
     watches, filmCount: log.size, years,
-    companions: favorites.map(({ film }) => {
-      const directors = films.get(film.tmdb_id)?.director?.split(", ") ?? [];
-      return { directors, others: latest.filter(other => other.film !== film &&
-        directors.some(name => credits.get(name)?.includes(other))) };
-    }),
   };
 }
 

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { wrapTab } from "@/lib/dialog";
+import { Strip } from "./Strip";
+import { mean } from "@/lib/statsChart";
 import { Poster } from "./art";
-import { drawDirectors, ratingLabel, type Diary, type RatedFilm } from "./diary";
+import { busiestWindow, drawDirectors, ratingLabel, type Diary, type RatedFilm } from "./diary";
 import s from "./preview.module.css";
 
 type Selection = { title: string; films: RatedFilm[] };
@@ -29,7 +31,42 @@ function FilmList({ films }: Pick<Selection, "films">) {
   );
 }
 
-export function Directors({ directors }: Pick<Diary, "directors">) {
+const day = 86_400_000;
+const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+function WatchTimeline({ films, watches }: Pick<Selection, "films"> & Pick<Diary, "watches">) {
+  const [zoom, setZoom] = useState(false);
+  const ids = new Set(films.map(f => f.film.tmdb_id));
+  const rows = watches.filter(w => ids.has(w.film.tmdb_id));
+  const times = rows.map(w => Date.parse(w.date));
+  const { best, count } = busiestWindow(times);
+  const shown = zoom ? rows.slice(best, best + count) : rows;
+  const start = zoom ? times[best] : times[0];
+  const end = zoom ? start + 29 * day : times[times.length - 1];
+  const positions = shown.map(w => end === start ? .5 : (Date.parse(w.date) - start) / (end - start));
+  const scores = rows.flatMap(w => w.rating ?? []);
+  const latest = films.flatMap(f => f.rating ?? []);
+  const caption = (i: number) => dateLabel.format(Date.parse(shown[i].date)) + " · " + ratingLabel(shown[i].rating);
+  return (
+    <div className={s.watchPlot}>
+      <p>{latest.length > 0 && <>{(mean(latest) / 20).toFixed(1)} ★ average by film (latest rating)<br /></>}{rows.length} logged {rows.length === 1 ? "watch" : "watches"} · {scores.length ? (mean(scores) / 20).toFixed(1) + " ★ average across rated watches" : "Unrated"}</p>
+      {count > 1 && count < rows.length && <button className={s.range} aria-pressed={zoom}
+        onClick={() => setZoom(!zoom)}>Busiest 30 days ({count} watches)</button>}
+      <Strip key={String(zoom)} label="Logged watches by date" positions={positions}
+        describe={i => shown[i].film.title + " (" + shown[i].film.year + "), " + caption(i)}
+        detail={i => <><strong>{shown[i].film.title} ({shown[i].film.year})</strong><small>{caption(i)}</small></>}>
+        <div className={s.plot} aria-hidden="true">
+          {[1, 2, 3, 4, 5].map(n => <span key={n} style={{ top: (5 - n) * 20 + "%" }}>{n}</span>)}
+          {shown.map((w, i) => <i key={i} data-watch-index={i} className={w.rating == null ? s.unrated : undefined}
+            style={{ left: positions[i] * 100 + "%", top: w.rating == null ? "108%" : 100 - w.rating + "%" }} />)}
+        </div>
+      </Strip>
+      <div className={s.dates}><span>{dateLabel.format(start)}</span>{end !== start && <span>{dateLabel.format(end)}</span>}</div>
+    </div>
+  );
+}
+
+export function Directors({ directors, watches }: Pick<Diary, "directors" | "watches">) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [visit, setVisit] = useState<ReturnType<typeof drawDirectors> | null>(null);
@@ -62,7 +99,7 @@ export function Directors({ directors }: Pick<Diary, "directors">) {
             <div className={s.director} aria-hidden="true">
               <span>Stars</span>
               {ticks.map(n => <span key={n}>{n == null ? "NR" : ratingLabel(n).replace(" ★", "")}</span>)}
-              <span>{byCount ? "Films" : "Avg ★"}</span>
+              <span>Films</span><span>Avg ★</span>
             </div>
             {group.rows.map(({ name, films, average }, i) => !visit && (i >= group.fixed || (byCount && rated.fixed < rated.rows.length))
               ? <div key={i} className={s.director} aria-hidden="true" />
@@ -80,10 +117,8 @@ export function Directors({ directors }: Pick<Diary, "directors">) {
                     {films.filter(f => f.rating === n).map(f => <Mark key={f.film.tmdb_id} heart={f.heart} />)}
                   </span>
                 ))}
-                <span>
-                  <span className="sr-only">{byCount ? "Different films " : "Average rating "}</span>
-                  {byCount ? films.length : (average! / 20).toFixed(1)}
-                </span>
+                <span><span className="sr-only">Films </span>{films.length}</span>
+                <span><span className="sr-only">Average stars </span>{average == null ? "—" : (average / 20).toFixed(1)}</span>
               </button>
             ))}
           </div>
@@ -95,7 +130,10 @@ export function Directors({ directors }: Pick<Diary, "directors">) {
           <h3 id="film-list-title">{selection?.title}</h3>
           <button onClick={() => dialog.current?.close()}>Close <span aria-hidden="true">×</span></button>
         </div>
-        {selection && <FilmList films={selection.films} />}
+        {selection && <>
+          <WatchTimeline key={selection.title} films={selection.films} watches={watches} />
+          <FilmList films={selection.films} />
+        </>}
       </dialog>
     </section>
   );

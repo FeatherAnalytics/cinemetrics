@@ -32,6 +32,11 @@ export function Strip({ label, positions, describe, detail, children }: {
   }
 
   function point(e: PointerEvent<HTMLDivElement>) {
+    // Watches on the same date can have different ratings.
+    if (e.target instanceof HTMLElement && e.target.dataset.watchIndex != null) {
+      select(Number(e.target.dataset.watchIndex));
+      return;
+    }
     const box = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - box.left) / box.width;
     select(positions.reduce((best, p, i) => Math.abs(p - x) < Math.abs(positions[best] - x) ? i : best, 0));

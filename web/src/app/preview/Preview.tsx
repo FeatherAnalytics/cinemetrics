@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/lib/theme";
 import { drawFilms, ratingLabel, type Diary } from "./diary";
@@ -42,8 +43,7 @@ function gap(days: number) {
   return "≈ " + [years && years + " yr", months % 12 && months % 12 + " mo"].filter(Boolean).join(" ") + " later";
 }
 
-function ReturnFilms({ companions, favorites, ranked, startYear, endYear }: Diary) {
-  const [selected, setSelected] = useState<number | null>(null);
+function ReturnFilms({ favorites, ranked, startYear, endYear }: Diary) {
   const [draw, setDraw] = useState<ReturnType<typeof drawFilms> | null>(null);
   useEffect(() => {
     // Reserve the random rows in the export and fill them once per visit.
@@ -76,17 +76,14 @@ function ReturnFilms({ companions, favorites, ranked, startYear, endYear }: Diar
   const low = Math.min(80, ...candidates.flatMap(row => row.ratings.flatMap(w => w.rating ?? [])));
   const y = (rating: number) => (100 - rating) / (100 - low) * 100 + "%";
   const levels = Array.from({ length: (100 - low) / 20 + 1 }, (_, i) => 100 - i * 20);
-  function renderRow({ film, ratings, average }: Diary["ranked"][number], companion?: Diary["companions"][number]) {
+  function renderRow({ film, ratings, average }: Diary["ranked"][number]) {
     const times = ratings.map(r => Date.parse(r.date));
     const positions = times.map(position);
     const interval = (i: number) => i ? gap((times[i] - times[i - 1]) / 86_400_000) : "First logged watch";
     return (
       <div className={s.run} key={film.tmdb_id}>
         <div className={s.rowTitle}>
-          {companion ? <button className={s.favoritePoster} aria-label={"Other films by the director of " + film.title}
-            aria-expanded={selected === film.tmdb_id} onClick={() => setSelected(selected === film.tmdb_id ? null : film.tmdb_id)}>
-            <Poster film={film} /><span aria-hidden="true">↗</span>
-          </button> : <Poster film={film} />}
+          <Poster film={film} />
           <div>
             <h4><a href={"https://letterboxd.com/tmdb/" + film.tmdb_id + "/"}>{film.title}</a> <small>{film.year}</small></h4>
             <div className={s.stats}>
@@ -113,15 +110,6 @@ function ReturnFilms({ companions, favorites, ranked, startYear, endYear }: Diar
             ))}
           </div>
         </Strip>
-        {companion && <div className={s.ends}><span>{startYear}</span><span>{endYear}</span></div>}
-        {companion && selected === film.tmdb_id && (
-          <div className={s.companions} role="status">
-            <strong>{companion.directors.join(" & ") || "Director unknown"}</strong>
-            {companion.others.length ? <ul>{companion.others.map(({ film: other, rating }) => (
-              <li key={other.tmdb_id}>{other.title} ({other.year}) · {ratingLabel(rating)}</li>
-            ))}</ul> : <p>No other logged films.</p>}
-          </div>
-        )}
       </div>
     );
   }
@@ -133,13 +121,11 @@ function ReturnFilms({ companions, favorites, ranked, startYear, endYear }: Diar
         <div key={label}>
           <div className={s.scale}>
             <div><h3>{label}</h3>{note && <small>{note}</small>}</div>
-            {rows !== favorites && labels}
+            {labels}
           </div>
-          <div className={rows === favorites ? s.favorites : undefined}>
-            {rows.map((row, i) => !draw && i >= fixed
-              ? <div key={i} className={s.run} aria-hidden="true" />
-              : renderRow(row, rows === favorites ? companions[i] : undefined))}
-          </div>
+          {rows.map((row, i) => !draw && i >= fixed
+            ? <div key={i} className={s.run} aria-hidden="true" />
+            : renderRow(row))}
         </div>
       ))}
     </section>
@@ -151,12 +137,12 @@ export function Preview({ diary }: { diary: Diary }) {
   return (
     <main className={s.page} style={{ "--accent": tokens.accent, "--muted": tokens.ink.muted } as CSSProperties}>
       <header className={s.heading}>
-        <h1 className={s.brand}>cinemetrics<span>.</span></h1>
+        <h1 className={s.brand}>cinemetrics<Link href="/lab" prefetch={false} aria-label="Open the Cinemetrics Lab">.</Link></h1>
         <ThemeToggle />
       </header>
       <Overview {...diary} />
       {(diary.favorites.length > 0 || diary.ranked.length > 0) && <ReturnFilms {...diary} />}
-      {diary.directors.length > 0 && <Directors directors={diary.directors} />}
+      {diary.directors.length > 0 && <Directors directors={diary.directors} watches={diary.watches} />}
     </main>
   );
 }

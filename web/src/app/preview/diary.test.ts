@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calendarMonths } from "@/components/spooktober/months";
 import { FOUR_FAVS } from "@/lib/fourFavs";
-import { buildDiary, drawDirectors, drawFilms } from "./diary";
+import { busiestWindow, buildDiary, drawDirectors, drawFilms } from "./diary";
 
 const film = (tmdb_id: number) => ({
   tmdb_id, title: String(tmdb_id), year: 2000, genres: [tmdb_id === 1 ? "Horror" : "Drama"],
@@ -13,6 +13,11 @@ const watch = (tmdb_id: number, date: string, rating: number | null = 70) => ({
 });
 
 describe("film diary", () => {
+  it("counts same-day rewatches and excludes the next window’s first day", () => {
+    const times = [0, 0, 29, 30, 59, 59].map(day => day * 86_400_000);
+    expect(busiestWindow(times)).toEqual({ best: 0, count: 3 });
+  });
+
   it("counts unrated watches, separates remakes and draws only from ties at the cutoff", () => {
     const films = [1, 2, 3, 4].map(id => ({ ...film(id), title: "Remake", year: 2000 + id }));
     const watches = [
@@ -63,16 +68,6 @@ describe("film diary", () => {
     expect(most.map(row => row.film.tmdb_id)).toEqual([1, 2, 3]);
     expect(changed.map(row => row.film.tmdb_id)).toEqual([5, 4, 7]);
     expect(drawFilms(diary.ranked, () => .99).changed.map(row => row.film.tmdb_id)).toEqual([7, 5, 3]);
-  });
-
-  it("lists other logged films by either co-director once and handles a favorite without companions", () => {
-    const [first, second] = FOUR_FAVS;
-    const credits = [[first.tmdb_id, "A, B"], [second.tmdb_id, "C"], [1, "A, B"], [2, "B"], [3, "D"]] as const;
-    const diary = buildDiary({
-      films: credits.map(([id, director]) => ({ ...film(id), director })),
-      watches: credits.map(([id]) => watch(id, "2024-04-12")),
-    });
-    expect(diary.companions.map(group => group.others.map(row => row.film.tmdb_id))).toEqual([[1, 2], []]);
   });
 
   it("reserves the highest averages first and samples only ties at each cutoff", () => {
