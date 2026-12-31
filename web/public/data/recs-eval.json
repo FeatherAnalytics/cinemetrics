@@ -6,14 +6,14 @@
     "imdb": 0.706
   },
   "watchlist": {
-    "films": 192,
-    "pool": 61964,
+    "films": 235,
+    "pool": 62202,
     "top": 500,
     "found": {
-      "balanced": 44,
+      "balanced": 47,
       "safe": 37,
       "imdb": 39
     }
   },
-  "date": "2026-12-30"
+  "date": "2026-12-31"
 }
