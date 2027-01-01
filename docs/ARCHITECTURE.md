@@ -134,7 +134,7 @@ flowchart LR
 
 [`sync_watchlist.py`](../scripts/sync_watchlist.py) rewrites `watchlist.csv` each night from the public Letterboxd watchlist. The page has no added date, so a new film gets the date the sync first saw it, and a failed read keeps the last good list. The list flows through `stg_watchlist` and `dim_watchlist` into the `watchlist` array in [`export_web.py`](../scripts/export_web.py). The WL badge on recommendation cards uses it, and `eval_recs.py` checks the ranking against it. Listed films and films TMDB calls similar to them join the recommendation pool, but the ranking models are never told which films are on the list.
 
-Current scale: <!--stat:watches-->837<!--/stat--> watches, <!--stat:films-->700<!--/stat--> films, <!--stat:candidates-->62,202<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->45<!--/stat--> data tests.
+Current scale: <!--stat:watches-->837<!--/stat--> watches, <!--stat:films-->700<!--/stat--> films, <!--stat:candidates-->62,475<!--/stat--> recommendation candidates, <!--stat:dbt_models-->13<!--/stat--> dbt models, <!--stat:dbt_seeds-->6<!--/stat--> seeds, <!--stat:dbt_tests-->45<!--/stat--> data tests.
 
 Those figures are generated — see [Keeping the figures honest](#keeping-the-figures-honest). The
 dashboard header and the share card derive their own counts separately at build time, from
